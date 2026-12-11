@@ -23,7 +23,7 @@ import {
 
 import { findValidator } from "../blueprint.js";
 import { bundledBlueprint } from "../blueprint.generated.js";
-import { assertHex, verifySignature } from "../furrow/codes.js";
+import { assertHex, byMember, quorumSigned } from "../furrow/codes.js";
 import type { ChainOptions } from "../furrow/contract.js";
 import { readFurrowSettings } from "../furrow/settings.js";
 import { chainTime, type SettingsRef } from "../settings.js";
@@ -31,11 +31,11 @@ import {
   decodeWeatherPolicy,
   outputReferenceData,
   payoutRedeemer,
+  type Reading,
   refundAfterTimeoutRedeemer,
   refundRedeemer,
   type WeatherPolicy,
   weatherPolicyData,
-  type WeatherReading,
 } from "./data.js";
 import { weatherMessage } from "./message.js";
 
@@ -44,10 +44,11 @@ import { weatherMessage } from "./message.js";
 // `await built.submit()`. No Node-only imports, so a frontend can use it.
 //
 // A policy is one UTxO at the weather script holding its payout. After the
-// window, a reading signed by the Settings verifier key pays the farmer
-// (rain below the threshold; anyone may submit, e.g. a keeper) or lets the
-// company take it back (rain at or above the threshold). 60 days after the
-// window, the company can take it back without a reading.
+// window, readings from at least the Settings quorum of the verifier
+// committee, each member signing its own rainfall figure, pay the farmer
+// (every figure below the threshold; anyone may submit, e.g. a keeper) or let
+// the company take it back (every figure at or above the threshold). 60 days
+// after the window, the company can take it back without readings.
 
 /** Without a reading, the company can take a policy back this long after its window. */
 export const REFUND_TIMEOUT_MS = 5_184_000_000;
@@ -56,7 +57,7 @@ const TTL_MS = 5 * 60_000;
 export type WeatherProvider = IFetcher & ISubmitter;
 
 export type WeatherDeployment = {
-  /** The Settings instance holding `FurrowSettings`; its verifier key signs readings. */
+  /** The Settings instance holding `FurrowSettings`; its verifier committee signs readings. */
   settings: SettingsRef;
   /** A UTxO holding the weather script as a reference script (optional: the
    * script is small enough to attach). */
@@ -189,19 +190,35 @@ export class WeatherContract {
     return pubKeyHash;
   }
 
-  /** The Settings UTxO and the oracle key (the Furrow verifier) in force now. */
-  private async oracle(): Promise<{ utxo: UTxO; verifier: string; stable: { policy: string; name: string } }> {
+  /** The Settings UTxO and the oracle (the Furrow verifier committee) in force now. */
+  private async oracle(): Promise<{
+    utxo: UTxO;
+    verifiers: string[];
+    quorum: number;
+    stable: { policy: string; name: string };
+  }> {
     const state = await readFurrowSettings({ provider: this.provider }, this.deployment.settings);
     return {
       utxo: state.utxo,
-      verifier: state.current.verifier,
+      verifiers: state.current.verifiers,
+      quorum: state.current.quorum,
       stable: { policy: state.current.stablePolicy, name: state.current.stableName },
     };
   }
 
-  private async checkReading(policy: WeatherPolicy, reading: WeatherReading, verifier: string): Promise<void> {
-    if (!(await verifySignature(verifier, this.readingMessage(policy, reading.rainfall), reading.signature))) {
-      throw new Error("This reading is not signed by the protocol's verifier for this area and window");
+  /** Throws unless `readings` (in member order) meet the committee rule for `policy`'s area and window. */
+  private async checkReadings(
+    policy: WeatherPolicy,
+    readings: Reading[],
+    oracle: { verifiers: string[]; quorum: number },
+  ): Promise<void> {
+    const ok = await quorumSigned(oracle.verifiers, oracle.quorum, readings, (r) =>
+      this.readingMessage(policy, r.rainfall),
+    );
+    if (!ok) {
+      throw new Error(
+        `These readings need valid signatures from ${oracle.quorum} different members of the verifier committee for this area and window`,
+      );
     }
   }
 
@@ -261,22 +278,26 @@ export class WeatherContract {
 
   /**
    * Pay every policy in `policyUtxos` (same area and window) to its farmer
-   * against a reading below each threshold. Any wallet may submit: it pays
+   * against committee readings that are all below each threshold (at least
+   * the Settings quorum of them, any order). Any wallet may submit: it pays
    * only the fee, and each farmer gets the whole policy UTxO. A farmer's
    * payout goes to `farmerAddresses[farmer]` when given (it must carry that
    * payment key), else to the farmer's key with no stake part.
    */
   async payout(
     policyUtxos: UTxO[],
-    reading: WeatherReading,
+    readings: Reading[],
     farmerAddresses: Record<string, string> = {},
   ): Promise<BuiltTx> {
     const policies = policyUtxos.map(decoded);
     const shared = sameReading(policies);
-    const { utxo: settingsUtxo, verifier } = await this.oracle();
-    await this.checkReading(shared, reading, verifier);
+    const sorted = byMember(readings);
+    const oracle = await this.oracle();
+    await this.checkReadings(shared, sorted, oracle);
     for (const { datum, funded } of policies) {
-      if (reading.rainfall >= datum.threshold) throw new Error("Rain reached the threshold: no payout");
+      if (sorted.some((r) => r.rainfall >= datum.threshold)) {
+        throw new Error("A reading reached the threshold: no payout");
+      }
       if (!funded) throw new Error("A policy UTxO holds less than its payout");
     }
     const from = await this.now();
@@ -284,12 +305,12 @@ export class WeatherContract {
       throw new Error(`Payouts open after ${new Date(shared.windowEnd).toISOString()}`);
     }
     const parts: PartEntry[] = [
-      referenceInput({ utxo: settingsUtxo, label: "settings" }),
+      referenceInput({ utxo: oracle.utxo, label: "settings" }),
       validity({ from, until: slotStart(this.builder, from + TTL_MS) }),
     ];
     for (const { utxo, datum } of policies) {
       parts.push(
-        spend.plutus({ utxo, script: this.script, redeemer: { data: payoutRedeemer(reading) } }),
+        spend.plutus({ utxo, script: this.script, redeemer: { data: payoutRedeemer(sorted) } }),
         output({
           address: this.farmerAddress(datum.farmer, farmerAddresses[datum.farmer]),
           value: valueOf(utxo),
@@ -312,25 +333,27 @@ export class WeatherContract {
 
   /**
    * The company takes back its policies (the wallet must be the company):
-   * with a reading at or above every threshold, or without one 60 days after
+   * with committee readings all at or above every threshold (at least the
+   * Settings quorum of them, any order), or without readings 60 days after
    * the window.
    */
-  async refund(policyUtxos: UTxO[], reading?: WeatherReading): Promise<BuiltTx> {
+  async refund(policyUtxos: UTxO[], readings?: Reading[]): Promise<BuiltTx> {
     const policies = policyUtxos.map(decoded);
     const company = await this.walletKeyHash();
     if (policies.length === 0) throw new Error("No policies given");
     if (policies.some((p) => p.datum.company !== company)) {
       throw new Error("Only the company that issued a policy can take it back: connect its wallet");
     }
+    const sorted = readings ? byMember(readings) : undefined;
     const parts: PartEntry[] = [guard.pubKey({ keyHash: company })];
-    if (reading) {
+    if (sorted) {
       const shared = sameReading(policies);
-      const { utxo: settingsUtxo, verifier } = await this.oracle();
-      await this.checkReading(shared, reading, verifier);
-      if (policies.some((p) => reading.rainfall < p.datum.threshold)) {
-        throw new Error("Rain was below the threshold: the farmer is owed this payout");
+      const oracle = await this.oracle();
+      await this.checkReadings(shared, sorted, oracle);
+      if (policies.some((p) => sorted.some((r) => r.rainfall < p.datum.threshold))) {
+        throw new Error("A reading was below the threshold: the farmer is owed this payout");
       }
-      parts.push(referenceInput({ utxo: settingsUtxo, label: "settings" }));
+      parts.push(referenceInput({ utxo: oracle.utxo, label: "settings" }));
     } else {
       const from = await this.now();
       const opens = Math.max(...policies.map((p) => p.datum.windowEnd)) + REFUND_TIMEOUT_MS;
@@ -339,7 +362,7 @@ export class WeatherContract {
       }
       parts.push(validity({ from }));
     }
-    const redeemer = reading ? refundRedeemer(reading) : refundAfterTimeoutRedeemer();
+    const redeemer = sorted ? refundRedeemer(sorted) : refundAfterTimeoutRedeemer();
     for (const { utxo } of policies) {
       parts.push(spend.plutus({ utxo, script: this.script, redeemer: { data: redeemer } }));
     }

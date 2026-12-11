@@ -34,10 +34,12 @@ import {
   blake2b256,
   buildCodeTree,
   coverName,
+  memberSeed,
   newBagCode,
   publicKeyOf,
   signWith,
   verdictMessage,
+  type Vote,
 } from "./codes.js";
 import { type Chain } from "../cip113/chain.js";
 import { cip113Wallet, coverLogic, nodeFor, nodesOf, registryAddress } from "../cip113/covers.js";
@@ -139,8 +141,9 @@ const amountOf = (utxos: UTxO[], unit: string): bigint =>
       provider,
     );
 
-    // Settings: fee 5 per bag to the admin, the verifier's key.
+    // Settings: fee 5 per bag to the admin, a verifier committee of 3, 2 must sign.
     const verifierSeed = blake2b256("aa".repeat(16));
+    const memberSeeds = [0, 1, 2].map((i) => memberSeed(verifierSeed, i));
     const launch = await launchFurrowSettings({
       provider,
       wallet: admin.wallet,
@@ -155,7 +158,8 @@ const amountOf = (utxos: UTxO[], unit: string): bigint =>
         },
         stablePolicy: stable.policyId,
         stableName: TEST_STABLE_NAME,
-        verifier: await publicKeyOf(verifierSeed),
+        verifiers: await Promise.all(memberSeeds.map(publicKeyOf)),
+        quorum: 2,
       },
     });
     await submit(launch.built, provider);
@@ -273,22 +277,39 @@ const amountOf = (utxos: UTxO[], unit: string): bigint =>
     // Bag 1's claim window is open, so its cover cannot be expired yet.
     await expect(asFarmer.expireCover(batchName, 1)).rejects.toThrow(/only after/);
 
-    // Claim on bag 0: the verifier signs, the company's wallet submits.
+    // Claim on bag 0: members 2 and 0 of the committee sign (any order), the
+    // company's wallet submits.
     const cover0 = await asCompany.findCover(batchName, 0, farmer.keyHash);
     await waitUntil(provider, cover0.datum.activatedAt);
     const evidence = blake2b256("deadbeef");
     const validUntil = (await now()) + 600_000;
-    const verdict = await signWith(
-      verifierSeed,
-      verdictMessage(asCompany.policyId, coverName(batchName, 0), evidence, validUntil),
-    );
+    const votesFor = (batch: string, members: number[]): Promise<Vote[]> =>
+      Promise.all(
+        members.map(async (member) => ({
+          member,
+          signature: await signWith(
+            memberSeeds[member],
+            verdictMessage(asCompany.policyId, coverName(batch, 0), evidence, validUntil),
+          ),
+        })),
+      );
+    await expect(
+      asCompany.pay({
+        batchName,
+        index: 0,
+        evidence,
+        validUntil,
+        votes: await votesFor(batchName, [1]),
+        farmerAddress: farmer.address,
+      }),
+    ).rejects.toThrow(/verifier committee/);
     await submit(
       await asCompany.pay({
         batchName,
         index: 0,
         evidence,
         validUntil,
-        verdict,
+        votes: await votesFor(batchName, [2, 0]),
         farmerAddress: farmer.address,
       }),
       provider,
@@ -301,17 +322,14 @@ const amountOf = (utxos: UTxO[], unit: string): bigint =>
     // Batch B's only claim empties its deposit and vests the whole payout.
     const coverB = await asCompany.findCover(batchB, 0, farmer.keyHash);
     await waitUntil(provider, coverB.datum.activatedAt);
-    const verdictB = await signWith(
-      verifierSeed,
-      verdictMessage(asCompany.policyId, coverName(batchB, 0), evidence, validUntil),
-    );
+    const votesB = await votesFor(batchB, [0, 1]);
     await submit(
       await asCompany.pay({
         batchName: batchB,
         index: 0,
         evidence,
         validUntil,
-        verdict: verdictB,
+        votes: votesB,
         farmerAddress: farmer.address,
       }),
       provider,
@@ -323,17 +341,17 @@ const amountOf = (utxos: UTxO[], unit: string): bigint =>
         (u) => amountOf([u], unit) === 2_000n,
       ),
     ).toBe(true);
-    // A verdict for another bag is refused before anything is built.
+    // Votes for another bag are refused before anything is built.
     await expect(
       asCompany.pay({
         batchName,
         index: 1,
         evidence,
         validUntil,
-        verdict: verdictB,
+        votes: votesB,
         farmerAddress: farmer.address,
       }),
-    ).rejects.toThrow(/not signed by the protocol's verifier/);
+    ).rejects.toThrow(/verifier committee/);
 
     // The farmer collects the vested 800 once vesting ends.
     const vestingUtxo = (await provider.fetchAddressUTxOs(vestingScriptAddress(0))).find(

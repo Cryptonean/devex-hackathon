@@ -62,11 +62,21 @@ describe("settings", () => {
     feeAddress: { payment: { kind: "key", hash: "dd".repeat(28) } },
     stablePolicy: "33".repeat(28),
     stableName: stringToHex("tUSD"),
-    verifier: "6e".repeat(32),
+    verifiers: ["6e".repeat(32), "8a".repeat(32), "ea".repeat(32)],
+    quorum: 2,
   };
 
+  it("accepts a committee of one with quorum 1", () => {
+    expect(() => furrowSettingsData({ ...PARAMS, verifiers: ["6e".repeat(32)], quorum: 1 })).not.toThrow();
+  });
+
   it.each([
-    ["a short verifier key", { verifier: "6e".repeat(31) }],
+    ["a short verifier key", { verifiers: ["6e".repeat(31), "8a".repeat(32)] }],
+    ["no verifier keys", { verifiers: [], quorum: 1 }],
+    ["a key listed twice", { verifiers: ["6e".repeat(32), "6E".repeat(32), "ea".repeat(32)] }],
+    ["a quorum of 0", { quorum: 0 }],
+    ["a quorum larger than the committee", { quorum: 4 }],
+    ["a fractional quorum", { quorum: 1.5 }],
     ["a short stablecoin policy", { stablePolicy: "33".repeat(27) }],
     ["ada as the stablecoin", { stablePolicy: "", stableName: "" }],
     ["a negative fee", { feePerBag: -1n }],

@@ -61,10 +61,10 @@ function contractWith(utxos: UTxO[]): WeatherContract {
   it("refuses to pay policies of different areas with one reading", async () => {
     const c = contractWith([]);
     await expect(
-      c.payout([utxo(0, datum(POLICY), 10n), utxo(1, datum({ ...POLICY, area: "s8p62" }), 10n)], {
-        rainfall: 1,
-        signature: "00".repeat(64),
-      }),
+      c.payout(
+        [utxo(0, datum(POLICY), 10n), utxo(1, datum({ ...POLICY, area: "s8p62" }), 10n)],
+        [{ member: 0, rainfall: 1, signature: "00".repeat(64) }],
+      ),
     ).rejects.toThrow(/one area and window/);
   });
 

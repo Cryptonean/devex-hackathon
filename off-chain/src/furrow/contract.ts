@@ -51,16 +51,18 @@ import {
   activationMessage,
   assertHex,
   bagSeed,
+  byMember,
   type CodeTree,
   coverName,
   emptyBitmap,
   isUsed,
   markUsed,
   publicKeyOf,
+  quorumSigned,
   signWith,
   verdictMessage,
   verifyProof,
-  verifySignature,
+  type Vote,
 } from "./codes.js";
 import {
   activateRedeemer,
@@ -515,11 +517,12 @@ export class FurrowContract {
   }
 
   /**
-   * Pay the claim on bag `index` against a verdict signed by the verifier:
-   * the upfront part to the farmer now, the rest into library vesting.
-   * `farmerAddress` is the farmer's wallet address: the upfront part goes
-   * there, and its payment key finds the cover. The cover is burned through
-   * CIP-113, which needs the owner's consent: the farmer must sign too
+   * Pay the claim on bag `index` against votes from the verifier committee
+   * (at least the Settings quorum, each signing `verdictMessage`): the upfront
+   * part to the farmer now, the rest into library vesting. Votes may come in
+   * any order. `farmerAddress` is the farmer's wallet address: the upfront
+   * part goes there, and its payment key finds the cover. The cover is burned
+   * through CIP-113, which needs the owner's consent: the farmer must sign too
    * (`await built.sign({ signers: farmerWallet })`).
    */
   async pay(input: {
@@ -527,7 +530,7 @@ export class FurrowContract {
     index: number;
     evidence: string;
     validUntil: number;
-    verdict: string;
+    votes: Vote[];
     farmerAddress: string;
     /** The batch and cover outputs when they are not on chain yet (chaining). */
     batch?: KnownUtxo;
@@ -542,8 +545,11 @@ export class FurrowContract {
     const b = batch.datum;
     const name = coverName(batchName, index);
     const message = verdictMessage(this.policyId, name, input.evidence, input.validUntil);
-    if (!(await verifySignature(params.verifier, message, input.verdict))) {
-      throw new Error("This verdict is not signed by the protocol's verifier");
+    const votes = byMember(input.votes);
+    if (!(await quorumSigned(params.verifiers, params.quorum, votes, () => message))) {
+      throw new Error(
+        `This claim needs valid votes from ${params.quorum} different members of the verifier committee`,
+      );
     }
 
     const from = await this.now();
@@ -570,12 +576,7 @@ export class FurrowContract {
         utxo: batch.utxo,
         script: this.script,
         redeemer: {
-          data: payRedeemer({
-            index,
-            evidence: input.evidence,
-            validUntil: input.validUntil,
-            verdict: input.verdict,
-          }),
+          data: payRedeemer({ index, evidence: input.evidence, validUntil: input.validUntil, votes }),
         },
         label: "batch",
       }),

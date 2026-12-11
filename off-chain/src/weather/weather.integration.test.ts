@@ -6,17 +6,18 @@ import { config as loadDotenv } from "dotenv";
 import { describe, expect, it } from "vitest";
 
 import { hasBundledBlueprint } from "../blueprint.js";
-import { blake2b256, publicKeyOf, signWith } from "../furrow/codes.js";
+import { blake2b256, memberSeed, publicKeyOf, signWith } from "../furrow/codes.js";
 import { launchFurrowSettings } from "../furrow/settings.js";
 import { mintTestStable, TEST_STABLE_NAME, testStablePolicy } from "../furrow/stable.js";
 import { resolveNetwork } from "../node.js";
 import { chainTime } from "../settings.js";
 import { waitForTx, waitUntil } from "../wait.js";
 import { WeatherContract } from "./contract.js";
+import type { Reading } from "./data.js";
 
 // Weather cover on a local Yaci devnet: a company issues two policies, a keeper
-// pays the dry one to the farmer against a signed reading, and the company
-// takes back the wet one. Runs only when a devnet is up (INDEXER_URL) and the
+// pays the dry one to the farmer against readings from two committee members,
+// and the company takes back the wet one. Runs only when a devnet is up (INDEXER_URL) and the
 // blueprint is built; otherwise it skips.
 
 for (const path of ["../.env", ".env.local", ".env"]) {
@@ -98,6 +99,7 @@ const amountOf = (utxos: UTxO[], unit: string): bigint =>
       provider,
     );
     const verifierSeed = blake2b256("bb".repeat(16));
+    const memberSeeds = [0, 1, 2].map((i) => memberSeed(verifierSeed, i));
     const launch = await launchFurrowSettings({
       provider,
       wallet: admin.wallet,
@@ -109,7 +111,8 @@ const amountOf = (utxos: UTxO[], unit: string): bigint =>
         feeAddress: { payment: { kind: "key", hash: admin.keyHash } },
         stablePolicy: stable.policyId,
         stableName: TEST_STABLE_NAME,
-        verifier: await publicKeyOf(verifierSeed),
+        verifiers: await Promise.all(memberSeeds.map(publicKeyOf)),
+        quorum: 2,
       },
     });
     await submit(launch.built, provider);
@@ -134,15 +137,21 @@ const amountOf = (utxos: UTxO[], unit: string): bigint =>
     const dryPolicy = policies.find((p) => p.datum.area === "s8p61")!;
     const wetPolicy = policies.find((p) => p.datum.area === "s8p62")!;
 
-    const sign = async (area: string, rainfall: number) => ({
-      rainfall,
-      signature: await signWith(
-        verifierSeed,
-        asKeeper.readingMessage({ area, windowStart, windowEnd }, rainfall),
-      ),
-    });
-    const dry = await sign("s8p61", 120);
-    const wet = await sign("s8p62", 450);
+    // Each member signs its own rainfall figure.
+    const sign = (area: string, figures: Record<number, number>): Promise<Reading[]> =>
+      Promise.all(
+        Object.entries(figures).map(async ([m, rainfall]) => ({
+          member: Number(m),
+          rainfall,
+          signature: await signWith(
+            memberSeeds[Number(m)],
+            asKeeper.readingMessage({ area, windowStart, windowEnd }, rainfall),
+          ),
+        })),
+      );
+    const dry = await sign("s8p61", { 0: 120, 1: 95 });
+    const wet = await sign("s8p62", { 0: 450, 2: 480 });
+    const split = await sign("s8p61", { 0: 120, 1: 450 });
 
     // Not before the window ends.
     await expect(asKeeper.payout([dryPolicy.utxo], dry)).rejects.toThrow(/Payouts open after/);
@@ -150,7 +159,9 @@ const amountOf = (utxos: UTxO[], unit: string): bigint =>
 
     // The keeper pays the dry policy to the farmer; it pays only the fee.
     await expect(asKeeper.payout([wetPolicy.utxo], wet)).rejects.toThrow(/threshold/);
-    await expect(asKeeper.payout([dryPolicy.utxo], wet)).rejects.toThrow(/not signed/);
+    await expect(asKeeper.payout([dryPolicy.utxo], split)).rejects.toThrow(/threshold/);
+    await expect(asKeeper.payout([dryPolicy.utxo], dry.slice(0, 1))).rejects.toThrow(/verifier committee/);
+    await expect(asKeeper.payout([dryPolicy.utxo], wet)).rejects.toThrow(/verifier committee/);
     await submit(
       await asKeeper.payout([dryPolicy.utxo], dry, { [farmer.keyHash]: farmer.address }),
       provider,

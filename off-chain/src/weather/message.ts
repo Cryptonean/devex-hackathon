@@ -1,6 +1,6 @@
 import { assertHex, blake2b256 } from "../furrow/codes.js";
 
-// The weather reading the oracle (the Settings verifier key) signs, exactly as
+// The weather reading each committee member (a Settings verifier key) signs, exactly as
 // on-chain/lib/weather/types.ak `reading_message` builds it, and the geohash
 // that names a covered area. No Node-only imports.
 

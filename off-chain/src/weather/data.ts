@@ -26,11 +26,13 @@ export type WeatherPolicy = {
   company: string;
 };
 
-/** A signed rainfall reading for one area and window. */
-export type WeatherReading = {
-  /** Rainfall over the window, tenths of mm. */
+/** One committee member's signed rainfall reading for an area and window. */
+export type Reading = {
+  /** Index of the signer in the Settings `verifiers`. */
+  member: number;
+  /** This member's rainfall over the window, tenths of mm. */
   rainfall: number;
-  /** The oracle's Ed25519 signature over `weatherMessage(...)`, hex. */
+  /** The member's Ed25519 signature over `weatherMessage(...)` with this rainfall, hex. */
   signature: string;
 };
 
@@ -68,19 +70,20 @@ export function weatherPolicyData(p: WeatherPolicy): Data {
   ]);
 }
 
-function assertReading(r: WeatherReading): void {
+/** `Reading { member, rainfall, signature }`. */
+function readingData(r: Reading): Data {
+  whole("A committee member", r.member);
   whole("Rainfall", r.rainfall);
   assertHex("The reading's signature", r.signature, 64);
+  return mConStr0([r.member, r.rainfall, r.signature]);
 }
 
-export function payoutRedeemer(r: WeatherReading): Data {
-  assertReading(r);
-  return mConStr0([r.rainfall, r.signature]);
+export function payoutRedeemer(readings: Reading[]): Data {
+  return mConStr0([readings.map(readingData)]);
 }
 
-export function refundRedeemer(r: WeatherReading): Data {
-  assertReading(r);
-  return mConStr1([r.rainfall, r.signature]);
+export function refundRedeemer(readings: Reading[]): Data {
+  return mConStr1([readings.map(readingData)]);
 }
 
 export const refundAfterTimeoutRedeemer = (): Data => mConStr2([]);
