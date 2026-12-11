@@ -22,6 +22,7 @@ use contracts_library/settings/types.{SettingsDatum}
 use contracts_library/settings/utils.{get_settings_datum}
 use contracts_library/vesting/types.{VestedAsset, VestingDatum} as vesting
 use furrow/codes.{cover_name, in_tree}
+use furrow/committee.{Vote, approved, claim_message}
 use furrow/state.{
   Activate, Batch, BatchDatum, CloseBatch, CoverDatum, CoverLogic, Datum,
   ExpireCover, FollowBatch, FurrowSettings, MintRedeemer, Params, Pay,
@@ -29,14 +30,16 @@ use furrow/state.{
 }
 use furrow/testkit.{
   bag_key_0, bag_key_1, bag_key_8, batch, batch_input, batch_name, batch_output,
-  between, cip113_wallet, claim_until, closes_at, company, cover_node,
-  cover_output, cover_policy, evidence, farmer, fee_output, leaf, node_input,
-  node_output, params, policy, programmable_logic_base, proof_of,
+  between, cip113_wallet, claim_0_by_0, claim_0_by_1, claim_0_by_2,
+  claim_0_by_outsider, claim_0_late_by_0, claim_0_late_by_1, claim_0_long_by_0,
+  claim_0_long_by_1, claim_1_by_0, claim_1_by_1, claim_until, closes_at, company,
+  cover_node, cover_output, cover_policy, evidence, farmer, fee_output, leaf,
+  node_input, node_output, params, policy, programmable_logic_base, proof_of,
   registry_node_cs, root_of, seed, seed_name, sell_by, settings_input,
   settings_input_with, signature_0, signature_0_short_farmer,
   signature_0_without_policy, signature_1, signature_8, sixteen_leaves, treasury,
-  usd, usd_policy, valid_from, valid_to, verdict_0, verdict_0_late, verdict_1,
-  verdict_valid_until, vesting_hash,
+  untagged_0_by_0, untagged_0_by_1, usd, usd_policy, valid_from, valid_to,
+  verdict_valid_until, vesting_hash, votes_0,
 }
 use helpers.{
   mock_input, mock_output_reference, test_settings_policy,
@@ -120,7 +123,7 @@ validator furrow(
           farmer,
           signature,
         )
-      Pay { index, evidence, valid_until, verdict } ->
+      Pay { index, evidence, valid_until, votes } ->
         pay(
           tx,
           policy_id,
@@ -133,7 +136,7 @@ validator furrow(
           index,
           evidence,
           valid_until,
-          verdict,
+          votes,
         )
       CloseBatch -> and {
           list.has(tx.extra_signatories, batch.company),
@@ -245,8 +248,8 @@ fn activate(
 }
 
 /// Pay the claim on bag `index`: `upfront_per_bag` to the farmer now and the
-/// rest into library vesting, from the batch deposit, against a verdict
-/// signed by the verifier.
+/// rest into library vesting, from the batch deposit, against votes from at
+/// least `quorum` members of the verifier committee.
 fn pay(
   tx: Transaction,
   policy_id: PolicyId,
@@ -259,7 +262,7 @@ fn pay(
   index: Int,
   evidence: ByteArray,
   valid_until: Int,
-  verdict: Signature,
+  votes: List<Vote>,
 ) -> Bool {
   expect Finite(from) = tx.validity_range.lower_bound.bound_type
   expect Finite(to) = tx.validity_range.upper_bound.bound_type
@@ -311,19 +314,11 @@ fn pay(
     to <= covered.claim_until,
     to <= valid_until,
     to - from <= max_validity_ms,
-    verify_ed25519_signature(
-      params.verifier,
-      builtin.append_bytearray(
-        policy_id,
-        builtin.append_bytearray(
-          cover,
-          builtin.append_bytearray(
-            evidence,
-            builtin.integer_to_bytearray(True, 8, valid_until),
-          ),
-        ),
-      ),
-      verdict,
+    approved(
+      params.verifiers,
+      params.quorum,
+      claim_message(policy_id, cover, evidence, valid_until),
+      votes,
     ),
     batch_out.address == own.address,
     batch_out.value == assets.add(
@@ -1939,12 +1934,12 @@ fn pay_tx() -> Transaction {
 }
 
 fn pay_0() -> SpendRedeemer {
-  Pay {
-    index: 0,
-    evidence,
-    valid_until: verdict_valid_until,
-    verdict: verdict_0,
-  }
+  Pay { index: 0, evidence, valid_until: verdict_valid_until, votes: votes_0() }
+}
+
+/// Members 0 and 1 voting with signatures `a` and `b`.
+fn two_votes(a: ByteArray, b: ByteArray) -> List<Vote> {
+  [Vote { member: 0, signature: a }, Vote { member: 1, signature: b }]
 }
 
 fn run_pay_with(d: BatchDatum, redeemer: SpendRedeemer, tx: Transaction) -> Bool {
@@ -1978,7 +1973,12 @@ fn pay_between(from: Int, to: Int, redeemer: SpendRedeemer) -> Bool {
 }
 
 fn late_verdict() -> SpendRedeemer {
-  Pay { index: 0, evidence, valid_until: 2_000_000, verdict: verdict_0_late }
+  Pay {
+    index: 0,
+    evidence,
+    valid_until: 2_000_000,
+    votes: two_votes(claim_0_late_by_0, claim_0_late_by_1),
+  }
 }
 
 /// Pay a batch whose payout is split as `upfront` now and the rest vested.
@@ -2047,7 +2047,7 @@ test pay_the_second_bag_after_the_first() {
       index: 1,
       evidence,
       valid_until: verdict_valid_until,
-      verdict: verdict_1,
+      votes: two_votes(claim_1_by_0, claim_1_by_1),
     },
     Transaction {
       ..tx,
@@ -2123,7 +2123,7 @@ fn pay_long(from: Int, to: Int) -> Bool {
       index: 0,
       evidence,
       valid_until: 10_000_000,
-      verdict: #"70a4880859d36d5a6b59e1a072b1425a3bf4acbf49bc4bea9dbfc35675e8a269e44e5ad9f371217989f9fb3a0a2e3f3832d51befe5aa4bb7c664ed60761b6500",
+      votes: two_votes(claim_0_long_by_0, claim_0_long_by_1),
     },
     Transaction {
       ..tx,
@@ -2176,13 +2176,144 @@ test pay_fails_without_settings() fail {
   run_pay(Transaction { ..tx, reference_inputs: [node_input()] })
 }
 
-test pay_fails_when_another_key_is_the_verifier() fail {
+test pay_fails_when_other_keys_are_the_committee() fail {
+  pay_with_params(
+    Params { ..params(), verifiers: [bag_key_0, bag_key_1, bag_key_8] },
+  )
+}
+
+fn pay_with_votes(votes: List<Vote>) -> Bool {
+  run_pay_with(
+    claimed_batch(),
+    Pay { index: 0, evidence, valid_until: verdict_valid_until, votes },
+    pay_tx(),
+  )
+}
+
+fn pay_with_params(p: Params) -> Bool {
   let tx = pay_tx()
   run_pay(
+    Transaction { ..tx, reference_inputs: [settings_input(p), node_input()] },
+  )
+}
+
+// ---- the committee rule for claims (pay_a_claim: members 0 and 1)
+
+test pay_with_votes_from_members_1_and_2() {
+  pay_with_votes(
+    [
+      Vote { member: 1, signature: claim_0_by_1 },
+      Vote { member: 2, signature: claim_0_by_2 },
+    ],
+  )
+}
+
+test pay_with_votes_from_all_three_members() {
+  pay_with_votes(
+    [
+      Vote { member: 0, signature: claim_0_by_0 },
+      Vote { member: 1, signature: claim_0_by_1 },
+      Vote { member: 2, signature: claim_0_by_2 },
+    ],
+  )
+}
+
+test pay_fails_with_one_vote() fail {
+  pay_with_votes([Vote { member: 0, signature: claim_0_by_0 }])
+}
+
+test pay_fails_when_a_member_votes_twice() fail {
+  pay_with_votes(
+    [
+      Vote { member: 0, signature: claim_0_by_0 },
+      Vote { member: 0, signature: claim_0_by_0 },
+    ],
+  )
+}
+
+test pay_fails_with_votes_out_of_order() fail {
+  pay_with_votes(
+    [
+      Vote { member: 1, signature: claim_0_by_1 },
+      Vote { member: 0, signature: claim_0_by_0 },
+    ],
+  )
+}
+
+test pay_fails_with_a_member_past_the_committee() fail {
+  pay_with_votes(
+    [
+      Vote { member: 0, signature: claim_0_by_0 },
+      Vote { member: 1, signature: claim_0_by_1 },
+      Vote { member: 3, signature: claim_0_by_2 },
+    ],
+  )
+}
+
+test pay_fails_with_a_negative_member() fail {
+  pay_with_votes(
+    [
+      Vote { member: -1, signature: claim_0_by_2 },
+      Vote { member: 0, signature: claim_0_by_0 },
+      Vote { member: 1, signature: claim_0_by_1 },
+    ],
+  )
+}
+
+test pay_fails_with_a_vote_from_a_key_outside_the_committee() fail {
+  pay_with_votes(two_votes(claim_0_by_0, claim_0_by_outsider))
+}
+
+/// A member's index picks the key: member 1's signature does not count as
+/// member 2's vote.
+test pay_fails_with_a_signature_under_another_members_index() fail {
+  pay_with_votes(
+    [
+      Vote { member: 0, signature: claim_0_by_0 },
+      Vote { member: 2, signature: claim_0_by_1 },
+    ],
+  )
+}
+
+/// Signatures over the message without the "seedproof/claim/v1" tag.
+test pay_fails_with_votes_over_the_untagged_message() fail {
+  pay_with_votes(two_votes(untagged_0_by_0, untagged_0_by_1))
+}
+
+/// The quorum comes from Settings.
+test pay_with_one_vote_when_settings_ask_for_one() {
+  let tx = pay_tx()
+  run_pay_with(
+    claimed_batch(),
+    Pay {
+      index: 0,
+      evidence,
+      valid_until: verdict_valid_until,
+      votes: [Vote { member: 2, signature: claim_0_by_2 }],
+    },
     Transaction {
       ..tx,
       reference_inputs: [
-        settings_input(Params { ..params(), verifier: bag_key_0 }),
+        settings_input(Params { ..params(), quorum: 1 }),
+        node_input(),
+      ],
+    },
+  )
+}
+
+test pay_fails_when_settings_ask_for_three_votes() fail {
+  pay_with_params(Params { ..params(), quorum: 3 })
+}
+
+test pay_fails_without_votes_when_settings_ask_for_none() fail {
+  let tx = pay_tx()
+  run_pay_with(
+    claimed_batch(),
+    Pay { index: 0, evidence, valid_until: verdict_valid_until, votes: [] },
+    Transaction {
+      ..tx,
+      reference_inputs: [
+        settings_input(Params { ..params(), quorum: 0 }),
         node_input(),
       ],
     },
@@ -2198,7 +2329,7 @@ test pay_fails_with_a_verdict_for_another_bag() fail {
       index: 1,
       evidence,
       valid_until: verdict_valid_until,
-      verdict: verdict_0,
+      votes: votes_0(),
     },
     Transaction {
       ..tx,
@@ -2220,7 +2351,7 @@ test pay_fails_with_changed_evidence() fail {
       index: 0,
       evidence: bag_key_0,
       valid_until: verdict_valid_until,
-      verdict: verdict_0,
+      votes: votes_0(),
     },
     pay_tx(),
   )
@@ -2229,7 +2360,7 @@ test pay_fails_with_changed_evidence() fail {
 test pay_fails_with_a_stretched_verdict_deadline() fail {
   run_pay_with(
     claimed_batch(),
-    Pay { index: 0, evidence, valid_until: 1_300_001, verdict: verdict_0 },
+    Pay { index: 0, evidence, valid_until: 1_300_001, votes: votes_0() },
     pay_tx(),
   )
 }
@@ -2237,7 +2368,7 @@ test pay_fails_with_a_stretched_verdict_deadline() fail {
 test pay_fails_with_a_negative_verdict_deadline() fail {
   run_pay_with(
     claimed_batch(),
-    Pay { index: 0, evidence, valid_until: -1, verdict: verdict_0 },
+    Pay { index: 0, evidence, valid_until: -1, votes: votes_0() },
     pay_tx(),
   )
 }
@@ -2585,7 +2716,7 @@ test pay_fails_for_a_bag_index_without_a_cover() fail {
       index: 1,
       evidence,
       valid_until: verdict_valid_until,
-      verdict: verdict_0,
+      votes: votes_0(),
     },
     pay_tx(),
   )

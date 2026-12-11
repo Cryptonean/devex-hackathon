@@ -14,6 +14,7 @@ use cardano/transaction.{InlineDatum, Input, Output, OutputReference}
 use contracts_library/event_triggered/types.{RegistryNode} as cip113
 use contracts_library/settings/types.{SettingsDatum}
 use furrow/codes.{cover_name}
+use furrow/committee.{Vote}
 use furrow/state.{Batch, BatchDatum, CoverDatum, FurrowSettings, Params}
 use helpers.{
   mock_output_reference, test_settings_policy, test_settings_token_name,
@@ -62,8 +63,17 @@ pub const bag_key_8 =
 pub const signature_8 =
   #"ec4544a337f9dcc1ab742da854ce87d23ac0fdcaf9f28a9f0546bbe804f03c4cb3431bca26bcfd376634f81b1fa88fcade2c8bfe00abba715dae6387ae5d320a"
 
-pub const verifier =
+// ---- the verifier committee: members 0, 1 and 2 are the Ed25519 seeds
+// 0x05.., 0x06.. and 0x07..
+
+pub const verifier_0 =
   #"6e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf1"
+
+pub const verifier_1 =
+  #"8a875fff1eb38451577acd5afee405456568dd7c89e090863a0557bc7af49f17"
+
+pub const verifier_2 =
+  #"ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c"
 
 /// Library vesting script hash used in tests.
 pub const vesting_hash =
@@ -75,18 +85,58 @@ pub const evidence =
 
 pub const verdict_valid_until = 1_300_000
 
-/// The verifier (seed 0x05..) signing policy ‖ cover of bag 0 ‖ evidence ‖
-/// verdict_valid_until as 8 big-endian bytes.
-pub const verdict_0 =
+/// Members 0, 1 and 2 each signing `claim_message(policy, cover of bag 0,
+/// evidence, verdict_valid_until)`.
+pub const claim_0_by_0 =
+  #"dce99671687661d3d32570d296728f1e5b822b565a810a28ac46a06b563ef92e58f2ecf4a4c5bbba3ee54423779c33968266b0777d81588f7eb2bb1e6d90690c"
+
+pub const claim_0_by_1 =
+  #"cafd6e2135d37b5078ae05624eae436963d538060ecfd04568fc1d76b2b115c9cff617c5c3fb2cff490c599bfe2711b30604cc2f3f4b0d58f64ecd0446a8aa09"
+
+pub const claim_0_by_2 =
+  #"ea122f41f8aa99dac9751e602c5837ef6f0b88e0751ff105bb5d08995e6cc2f4257c0b0fefa7fa1c08899e01a2396aaa048fa4f01ffc488588b00425224dc609"
+
+/// The same claim for bag 0, valid until 2_000_000.
+pub const claim_0_late_by_0 =
+  #"6d1c61b55f7949f2e74e7bb34b33dde8c5363eb2936eca9c45b46369d723e539fe30383c121deb841c261f706b9a8211c1939d7350b80caea2c232c67a5b7d09"
+
+pub const claim_0_late_by_1 =
+  #"e3d751806843fff96fb342d6c37e27c5e86587cf6c5d453cd64f0115169ac27ab2f376204b2bf4256889f3b09cb9cf2525924065087b8d72364692b545aeac04"
+
+/// The same claim for bag 0, valid until 10_000_000.
+pub const claim_0_long_by_0 =
+  #"cc6cb8dfbf96d8e318ab46225c8f8a83b2d386282f01b6ade09a14d47cfefde4b3f2ec9d3605c8b621170b32eedf0481bd0001a4714a16dc80ade5ed90c6c008"
+
+pub const claim_0_long_by_1 =
+  #"764d645e82e5e94cabfd5cc78470d624059677176c0d34e37f426045876b1206d56dd4cda02147933bdc3045084dfbd5a3aac332703b02b422894bfee80a1e02"
+
+/// The claim for bag 1, valid until `verdict_valid_until`.
+pub const claim_1_by_0 =
+  #"9b6776d21884ac3acc6cddf414104f56dbb9d4a124412367b1fbf7f001dc5d05412ff2ff39e0fe1f41288055e1c692b5ac40e44ad6ada62b002f89bbfb0db209"
+
+pub const claim_1_by_1 =
+  #"17c252e627da437b5c7f0e3784f03f5097614d1a2ebd2fde00f7de65961db3ee1a121d55b4fef01eaee434f10a738df842b5f1f9342efee4b5efa0c59107570f"
+
+/// Members 0 and 1 signing the message format before the domain tag:
+/// policy ‖ cover of bag 0 ‖ evidence ‖ verdict_valid_until. Must no longer
+/// be accepted.
+pub const untagged_0_by_0 =
   #"624d018ddc64f13a6e6ed26c273e7f37ac58fbb3348675a8a35b04ff4dcbae37ae3dad375fd7d570a01dd98f31ab54f7ba7f78072bb0f78690f1f8a229d05303"
 
-/// Same as `verdict_0` but valid until 2_000_000.
-pub const verdict_0_late =
-  #"befd47ebf7398bc5c4915cd064bcb13f5538e834237859646f7cee41bd3b1681387b1515aa31aa4c8818475b21e583608ff157ae9388459454885f4deb004408"
+pub const untagged_0_by_1 =
+  #"3bd232960ba593e6f1478a28a14c13aa4cdf379e349e2afce6b64644157454f39d341893ca1b9bdc5eb2b0c4c49112d8e28a526a86ba331e76fa98d9c7e96306"
 
-/// The verdict for bag 1, valid until `verdict_valid_until`.
-pub const verdict_1 =
-  #"2bf0ea9cb0f63a7f02221b4b37d09e7ac4a98199e595055021b8b1685308ad373c224b96b39ef44b61ebdd031c624bd0dadc727aeff7d36955785cf8c42fe306"
+/// Bag key 0 (not a committee member) signing the claim for bag 0.
+pub const claim_0_by_outsider =
+  #"db010e7aaa34c9b9aef4645e374f2f1c4212132d235e01e90e0c4171eae1ca6294e89df5f34a94536b02e2ecad3ad458ce79fc3578b5c217375f83521314fa0b"
+
+/// Members 0 and 1 approving the claim on bag 0.
+pub fn votes_0() -> List<Vote> {
+  [
+    Vote { member: 0, signature: claim_0_by_0 },
+    Vote { member: 1, signature: claim_0_by_1 },
+  ]
+}
 
 /// The CIP-113 core: its registry node policy and programmable logic base.
 pub const registry_node_cs =
@@ -181,7 +231,8 @@ pub fn params() -> Params {
     fee_address: address.from_verification_key(treasury),
     stable_policy: usd_policy,
     stable_name: usd,
-    verifier,
+    verifiers: [verifier_0, verifier_1, verifier_2],
+    quorum: 2,
   }
 }
 

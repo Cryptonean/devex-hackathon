@@ -4,14 +4,16 @@
 
 use aiken/cbor
 use cardano/address.{Address, Inline, VerificationKey}
+use furrow/codes.{cover_name}
+use furrow/committee.{claim_message}
 use furrow/state.{
   Activate, Batch, CloseBatch, CoverDatum, CoverLogic, ExpireCover, FollowBatch,
   FurrowSettings, MintRedeemer, Pay, RegisterBatch, RegisterCovers,
   SpendRedeemer, UseToken,
 }
 use furrow/testkit.{
-  bag_key_0, bag_key_1, batch, batch_name, evidence, farmer, leaf, params, seed,
-  signature_0, verdict_0, verdict_valid_until,
+  bag_key_0, bag_key_1, batch, batch_name, evidence, farmer, leaf, params,
+  policy, seed, signature_0, verdict_valid_until, votes_0,
 }
 
 fn decodes_to(bytes: ByteArray, expected: Data) -> Bool {
@@ -22,7 +24,7 @@ fn decodes_to(bytes: ByteArray, expected: Data) -> Bool {
 test settings_encoding() {
   let expected: Data = FurrowSettings { params: params() }
   decodes_to(
-    #"d8799fd8799fd8798005d8799fd8799f581cddddddddddddddddddddddddddddddddddddddddddddddddddddddddffd87a80ff581c33333333333333333333333333333333333333333333333333333333445553445458206e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf1ffff",
+    #"d8799fd8799fd8798005d8799fd8799f581cddddddddddddddddddddddddddddddddddddddddddddddddddddddddffd87a80ff581c3333333333333333333333333333333333333333333333333333333344555344549f58206e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf158208a875fff1eb38451577acd5afee405456568dd7c89e090863a0557bc7af49f175820ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22cff02ffff",
     expected,
   )
 }
@@ -98,11 +100,11 @@ test pay_encoding() {
     index: 0,
     evidence,
     valid_until: verdict_valid_until,
-    verdict: verdict_0,
+    votes: votes_0(),
   }
   let as_data: Data = expected
   decodes_to(
-    #"d87a9f005820eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1a0013d6205840624d018ddc64f13a6e6ed26c273e7f37ac58fbb3348675a8a35b04ff4dcbae37ae3dad375fd7d570a01dd98f31ab54f7ba7f78072bb0f78690f1f8a229d05303ff",
+    #"d87a9f005820eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1a0013d6209fd8799f005840dce99671687661d3d32570d296728f1e5b822b565a810a28ac46a06b563ef92e58f2ecf4a4c5bbba3ee54423779c33968266b0777d81588f7eb2bb1e6d90690cffd8799f015840cafd6e2135d37b5078ae05624eae436963d538060ecfd04568fc1d76b2b115c9cff617c5c3fb2cff490c599bfe2711b30604cc2f3f4b0d58f64ecd0446a8aa09ffffff",
     as_data,
   )
 }
@@ -121,4 +123,13 @@ test cover_logic_encodings() {
     decodes_to(#"d87a80", follow),
     decodes_to(#"d87b80", expire),
   }
+}
+
+test claim_message_matches_off_chain() {
+  claim_message(
+    policy,
+    cover_name(batch_name, 0),
+    evidence,
+    verdict_valid_until,
+  ) == #"7365656470726f6f662f636c61696d2f7631222222222222222222222222222222222222222222222222222222221ffd861eb47b262cd839ec3269fec050a906bd91c66ea25a7eb07a6303a212beeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee000000000013d620"
 }
