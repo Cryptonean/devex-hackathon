@@ -1,5 +1,6 @@
 # Mutation check: remove one rule at a time and confirm some test fails.
-# Run from a copy of on-chain/ with furrow-onchain.patch applied.
+# It edits the sources in place, so run it from a copy of on-chain/:
+#   cp -R on-chain /tmp/furrow-mut && cd /tmp/furrow-mut && python3 <path>/mutation-check.py
 import json, re, subprocess
 V='validators/furrow.ak'; C='lib/furrow/codes.ak'
 def run():
