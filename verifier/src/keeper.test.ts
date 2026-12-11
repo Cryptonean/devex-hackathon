@@ -1,0 +1,101 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { CHAIN_LAG_MS, type KeeperPolicy, keeperTick, MAX_SETTLES_PER_HOUR, RETRY_MS, SETTLE_BATCH, startKeeper } from "./keeper.js";
+import type { WeatherReading } from "./weather.js";
+
+const NOW = 1_800_000_000_000;
+const policy = (n: number, over: Partial<KeeperPolicy> = {}): KeeperPolicy => ({
+  ref: `${"ab".repeat(32)}#${n}`,
+  area: "s8p3b",
+  windowStart: NOW - 120_000,
+  windowEnd: NOW - CHAIN_LAG_MS - 1,
+  threshold: 100,
+  ...over,
+});
+const reading = (rainfall: number) =>
+  vi.fn(
+    async (area: string, windowStart: number, windowEnd: number): Promise<WeatherReading> => ({
+      area,
+      windowStart,
+      windowEnd,
+      rainfall,
+      sources: [],
+      signature: "00",
+    }),
+  );
+
+describe("keeper", () => {
+  it("settles ended policies the reading pays, one reading per area and window", async () => {
+    const policies = [
+      policy(0),
+      policy(1),
+      policy(2, { threshold: 20 }), // 37 >= 20: not paid
+      policy(3, { windowEnd: NOW + 60_000 }), // not ended
+      policy(4, { area: "s8p3c" }),
+    ];
+    const settle = vi.fn(async (ps: KeeperPolicy[]) => `tx-${ps.map((p) => p.ref.slice(-1)).join("")}`);
+    const read = reading(37);
+    const hashes = await keeperTick({ listPolicies: async () => policies, reading: read, settle, now: () => NOW }, new Map());
+    expect(hashes).toEqual(["tx-01", "tx-4"]);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(settle.mock.calls[0][1]).toMatchObject({ rainfall: 37 });
+  });
+
+  it("does not resend a submitted policy until it is gone or the retry time passed, and retries failures", async () => {
+    const sent = new Map<string, number>();
+    let now = NOW;
+    const settle = vi.fn().mockRejectedValueOnce(new Error("node busy")).mockResolvedValue("tx");
+    const d = { listPolicies: async () => [policy(0)], reading: reading(0), settle, now: () => now };
+    expect(await keeperTick(d, sent)).toEqual([]); // failed: retried next scan
+    expect(await keeperTick(d, sent)).toEqual(["tx"]);
+    expect(await keeperTick(d, sent)).toEqual([]); // in flight
+    now += RETRY_MS;
+    expect(await keeperTick(d, sent)).toEqual(["tx"]);
+    expect(await keeperTick({ ...d, listPolicies: async () => [] }, sent)).toEqual([]);
+    expect(sent.size).toBe(0);
+  });
+
+  it("skips a group whose reading is not ready, and batches large groups", async () => {
+    const notReady = vi.fn(async () => Promise.reject(new Error("409")));
+    const settle = vi.fn(async () => "tx");
+    expect(await keeperTick({ listPolicies: async () => [policy(0)], reading: notReady, settle, now: () => NOW }, new Map())).toEqual([]);
+    const many = Array.from({ length: SETTLE_BATCH + 3 }, (_, i) => policy(i));
+    await keeperTick({ listPolicies: async () => many, reading: reading(0), settle, now: () => NOW }, new Map());
+    expect(settle.mock.calls.map((c) => (c as unknown as [KeeperPolicy[]])[0].length)).toEqual([SETTLE_BATCH, 3]);
+  });
+
+  it("waits for the chain's clock: a window that just ended is not paid yet", async () => {
+    const settle = vi.fn(async () => "tx");
+    const fresh = policy(0, { windowEnd: NOW - 1 });
+    expect(await keeperTick({ listPolicies: async () => [fresh], reading: reading(0), settle, now: () => NOW }, new Map())).toEqual([]);
+    expect(settle).not.toHaveBeenCalled();
+  });
+
+  it("retries a failed batch one policy at a time", async () => {
+    const settle = vi.fn(async (ps: KeeperPolicy[]) => {
+      if (ps.length > 1 || ps[0]!.ref.endsWith("#1")) throw new Error("bad policy");
+      return `tx-${ps[0]!.ref.slice(-1)}`;
+    });
+    const hashes = await keeperTick({ listPolicies: async () => [policy(0), policy(1), policy(2)], reading: reading(0), settle, now: () => NOW }, new Map());
+    expect(hashes).toEqual(["tx-0", "tx-2"]);
+  });
+
+  it("pays at most the hourly number of payouts", async () => {
+    const settle = vi.fn(async () => "tx");
+    const settled = Array.from({ length: MAX_SETTLES_PER_HOUR }, () => NOW - 1_000);
+    expect(await keeperTick({ listPolicies: async () => [policy(0)], reading: reading(0), settle, now: () => NOW }, new Map(), settled)).toEqual([]);
+    expect(settle).not.toHaveBeenCalled();
+  });
+
+  it("scans on start and on every interval until stopped", async () => {
+    vi.useFakeTimers();
+    const listPolicies = vi.fn(async () => []);
+    const stop = startKeeper({ listPolicies, reading: reading(0), settle: async () => "tx", now: () => NOW }, 1000);
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(listPolicies).toHaveBeenCalledTimes(3);
+    stop();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(listPolicies).toHaveBeenCalledTimes(3);
+    vi.useRealTimers();
+  });
+});
