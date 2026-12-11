@@ -20,7 +20,7 @@ of the project:
   core and runs the whole lifecycle, including a refused attempt to move a
   cover. It runs in `just test`.
 - `onchain/mutation-check.py`: removes each contract rule in turn and checks
-  that a test fails (94 rules, all caught).
+  that a test fails (97 rules, all caught).
 
 ## Design
 
@@ -176,7 +176,7 @@ at Pay or Expire), and higher fees for Pay (six scripts run).
 
 - On-chain: the Furrow tests, code-tree tests and encoding vectors pass with
   `aiken check`. The rule-by-rule check (`onchain/mutation-check.py`) removes
-  each of 94 rules in turn; every removal makes a test fail.
+  each of 97 rules in turn; every removal makes a test fail.
 - Devnet (`just test`): core deployment, cover registration, activation into
   the farmer's CIP-113 wallet, a refused transfer, Pay with the farmer's
   co-signature, the farmer collecting vesting, Expire, Close.
