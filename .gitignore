@@ -19,7 +19,19 @@ off-chain/.env
 .vscode/
 *.swp
 *.swo
+.env
 
 # OS
 .DS_Store
 Thumbs.db
+
+# Devnet logs and history (written by Yaci DevKit runs)
+devnet/.yaci-devnet.log
+devnet/logs/
+logs/
+yaci-cli.history
+devnet/yaci-cli.history
+
+# On-chain build output: `just build` writes these
+on-chain/plutus.json
+blueprint/plutus.json
