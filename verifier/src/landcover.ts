@@ -1,6 +1,7 @@
 import { fromUrl } from "geotiff";
 
 import type { LandCheck } from "./decide.js";
+import { metresBetween } from "./exif.js";
 import { messageOf, within } from "./http.js";
 import type { LatLon } from "./location.js";
 
@@ -22,6 +23,8 @@ export type RasterImage = {
 export type OpenImage = (url: string, signal: AbortSignal) => Promise<RasterImage>;
 
 export const openCog: OpenImage = async (url, signal) => (await fromUrl(url, {}, signal)).getImage();
+
+const tileUrl = (at: LatLon): string => `${TILE_URL}${worldCoverTile(at)}_Map.tif`;
 
 /** The WorldCover tile holding a point, e.g. N00E030. */
 export function worldCoverTile(at: LatLon): string {
@@ -54,7 +57,7 @@ export async function checkLand(
   if (cached) return cached;
   try {
     const worldCoverClass = await within(opts.timeoutMs ?? LAND_TIMEOUT_MS, async (signal) => {
-      const image = await (opts.open ?? openCog)(`${TILE_URL}${worldCoverTile(at)}_Map.tif`, signal);
+      const image = await (opts.open ?? openCog)(tileUrl(at), signal);
       const [ox, oy] = image.getOrigin();
       const [rx, ry] = image.getResolution();
       const x = Math.floor((at.lon - ox) / rx);
@@ -71,4 +74,47 @@ export async function checkLand(
   } catch (e) {
     return { status: "unknown", worldCoverClass: null, note: `The ESA WorldCover map could not be read: ${messageOf(e)}` };
   }
+}
+
+/** Sample spacing for cropland points: 40 pixels, about 370 m. */
+const STEP_PX = 40;
+const NEAR_TIMEOUT_MS = 20_000;
+
+/**
+ * Up to `count` cropland points (3×3 majority class 40, on a grid about 370 m
+ * apart) within `radiusM` of `centre`, nearest first, leaving out the centre's
+ * own spot. One window read of the WorldCover tile holding `centre`.
+ */
+export async function croplandNear(
+  centre: LatLon,
+  count: number,
+  opts: { radiusM?: number; open?: OpenImage; timeoutMs?: number } = {},
+): Promise<LatLon[]> {
+  const radius = opts.radiusM ?? 5_000;
+  return within(opts.timeoutMs ?? NEAR_TIMEOUT_MS, async (signal) => {
+    const image = await (opts.open ?? openCog)(tileUrl(centre), signal);
+    const [ox, oy] = image.getOrigin();
+    const [rx, ry] = image.getResolution();
+    const dLat = radius / 111_320;
+    const dLon = radius / (111_320 * Math.cos((centre.lat * Math.PI) / 180));
+    const x0 = Math.floor((centre.lon - dLon - ox) / rx);
+    const y0 = Math.floor((centre.lat + dLat - oy) / ry);
+    const w = Math.ceil((2 * dLon) / rx) + 1;
+    const h = Math.ceil((2 * dLat) / -ry) + 1;
+    const [band] = (await image.readRasters({ window: [x0, y0, x0 + w, y0 + h], signal })) as ArrayLike<number>[];
+    const found: (LatLon & { metres: number })[] = [];
+    for (let j = 1; j < h - 1; j += STEP_PX) {
+      for (let i = 1; i < w - 1; i += STEP_PX) {
+        const block = [-1, 0, 1].flatMap((dj) => [-1, 0, 1].map((di) => band[(j + dj) * w + i + di]));
+        if (majority(block) !== CROPLAND) continue;
+        const at = { lat: Number((oy + (y0 + j + 0.5) * ry).toFixed(5)), lon: Number((ox + (x0 + i + 0.5) * rx).toFixed(5)) };
+        const metres = metresBetween(at, centre);
+        if (metres <= radius && metres >= STEP_PX * 5) found.push({ ...at, metres });
+      }
+    }
+    return found
+      .sort((a, b) => a.metres - b.metres)
+      .slice(0, count)
+      .map(({ lat, lon }) => ({ lat, lon }));
+  });
 }

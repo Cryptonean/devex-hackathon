@@ -29,18 +29,21 @@ const WANT_CLEAR = 4;
 const BLOCK = 5;
 /** At least half the block's pixels must be clear. */
 const MIN_CLEAR_PIXELS = 13;
-const CLEAR_SCL = new Set([4, 5, 6, 7]);
+export const CLEAR_SCL = new Set([4, 5, 6, 7]);
 
 type Scene = NdviCheck["scenes"][number];
 export type StacItem = {
+  id: string;
   date: string;
   epsg: number;
   offset: number;
   red: string;
   nir: string;
   scl: string;
+  /** The true-colour image (TCI), when the item has one. */
+  visual: string | null;
 };
-type Window = { from: number; to: number };
+export type Window = { from: number; to: number };
 
 const day = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
@@ -59,6 +62,7 @@ export function parseItems(body: unknown): StacItem[] {
   if (!Array.isArray(features)) return [];
   const byDate = new Map<string, StacItem>();
   for (const f of features as {
+    id?: unknown;
     properties?: Record<string, unknown>;
     assets?: Record<string, { href?: unknown } | undefined>;
   }[]) {
@@ -69,17 +73,20 @@ export function parseItems(body: unknown): StacItem[] {
     const red = f?.assets?.red?.href;
     const nir = f?.assets?.nir?.href;
     const scl = f?.assets?.scl?.href;
+    const visual = f?.assets?.visual?.href;
     const utm = (epsg >= 32601 && epsg <= 32660) || (epsg >= 32701 && epsg <= 32760);
     if (!utm || !/^\d{4}-\d\d-\d\d$/.test(date) || !isCog(red) || !isCog(nir) || !isCog(scl) || byDate.has(date)) continue;
     // Since processing baseline 04.00 the bands carry a -0.1 offset unless Earth Search removed it.
     const applied = p["earthsearch:boa_offset_applied"] ?? p["earth_search:boa_offset_applied"];
     const offset = applied === true ? 0 : 0.1;
-    byDate.set(date, { date, epsg, offset, red, nir, scl });
+    const id = typeof f?.id === "string" ? f.id : "";
+    byDate.set(date, { id, date, epsg, offset, red, nir, scl, visual: isCog(visual) ? visual : null });
   }
   return [...byDate.values()];
 }
 
-async function search(at: LatLon, w: Window, newestFirst: boolean, f: typeof fetch, signal: AbortSignal): Promise<StacItem[]> {
+/** Sentinel-2 L2A items over `at` in `w`: newest first, or least cloudy first. */
+export async function search(at: LatLon, w: Window, newestFirst: boolean, f: typeof fetch, signal: AbortSignal): Promise<StacItem[]> {
   const res = await f(STAC_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -97,7 +104,7 @@ async function search(at: LatLon, w: Window, newestFirst: boolean, f: typeof fet
   return parseItems(await res.json()).slice(0, CANDIDATES);
 }
 
-const utmOf = (epsg: number): string =>
+export const utmOf = (epsg: number): string =>
   `+proj=utm +zone=${epsg % 100}${epsg > 32700 ? " +south" : ""} +datum=WGS84 +units=m +no_defs`;
 
 /** The BLOCK×BLOCK window around the pixel holding (x, y) on a grid. */

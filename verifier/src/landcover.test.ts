@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { checkLand, majority, type OpenImage, worldCoverTile } from "./landcover.js";
+import { metresBetween } from "./exif.js";
+import { checkLand, croplandNear, majority, type OpenImage, worldCoverTile } from "./landcover.js";
 
 const RES = 1 / 12_000; // WorldCover: 0.0000833 degrees
 
@@ -58,5 +59,32 @@ describe("landcover", () => {
     expect((await checkLand(at(), { open: down })).status).toBe("unknown");
     const hangs: OpenImage = vi.fn(() => new Promise<never>(() => {}));
     expect(await checkLand(at(), { open: hangs, timeoutMs: 20 })).toMatchObject({ status: "unknown" });
+  });
+});
+
+describe("cropland near a point", () => {
+  it("samples cropland on a grid within the radius, nearest first, from one window read", async () => {
+    const centre = { lat: 0.34496, lon: 32.71154 };
+    const windows: number[][] = [];
+    // Cropland only east of the centre.
+    const open: OpenImage = async () => ({
+      getOrigin: () => [30, 3],
+      getResolution: () => [RES, -RES],
+      readRasters: async ({ window }) => {
+        windows.push(window);
+        const w = window[2] - window[0];
+        const h = window[3] - window[1];
+        return [Uint8Array.from({ length: w * h }, (_, k) => (30 + (window[0] + (k % w) + 0.5) * RES > centre.lon ? 40 : 50))];
+      },
+    });
+    const points = await croplandNear(centre, 30, { open });
+    expect(windows).toHaveLength(1);
+    expect(points).toHaveLength(30);
+    const metres = points.map((p) => metresBetween(p, centre));
+    expect(metres).toEqual([...metres].sort((a, b) => a - b));
+    for (const p of points) expect(p.lon).toBeGreaterThan(centre.lon);
+    expect(Math.max(...metres)).toBeLessThanOrEqual(5000);
+    expect(Math.min(...metres)).toBeGreaterThan(150);
+    expect((await croplandNear(centre, 1000, { open })).length).toBeLessThan(400);
   });
 });

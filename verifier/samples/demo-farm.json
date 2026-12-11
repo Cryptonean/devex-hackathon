@@ -68,6 +68,16 @@
     "sources": [
       "Open-Meteo 16.9 mm, 2026-06-16 to 2026-06-29",
       "NASA POWER 3.4 mm, 2026-06-16 to 2026-06-29"
+    ],
+    "bySource": [
+      {
+        "source": "Open-Meteo",
+        "tenths": 169
+      },
+      {
+        "source": "NASA POWER",
+        "tenths": 34
+      }
     ]
   }
 }

@@ -1,0 +1,350 @@
+[
+  {
+    "batchName": "44656d6f206c6f742041",
+    "status": "flagged",
+    "score": 0,
+    "fields": [
+      {
+        "lat": 0.34496,
+        "lon": 32.71154,
+        "greenUp": -0.02,
+        "before": 0.102,
+        "after": 0.082,
+        "status": "not_green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.33312,
+        "lon": 32.70671,
+        "greenUp": -0.01,
+        "before": 0.144,
+        "after": 0.134,
+        "status": "not_green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.33312,
+        "lon": 32.70004,
+        "greenUp": 0.06,
+        "before": 0.235,
+        "after": 0.295,
+        "status": "not_green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.33646,
+        "lon": 32.69338,
+        "greenUp": 0.026,
+        "before": 0.269,
+        "after": 0.295,
+        "status": "not_green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.35646,
+        "lon": 32.69338,
+        "greenUp": 0.011,
+        "before": 0.313,
+        "after": 0.324,
+        "status": "not_green",
+        "plantedAt": 1788220800000
+      }
+    ],
+    "controls": [
+      {
+        "lat": 0.33979,
+        "lon": 32.70338,
+        "greenUp": 0.271,
+        "before": 0.154,
+        "after": 0.425,
+        "status": "green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.33312,
+        "lon": 32.72004,
+        "greenUp": 0.155,
+        "before": 0.157,
+        "after": 0.312,
+        "status": "green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.32646,
+        "lon": 32.70004,
+        "greenUp": null,
+        "before": 0.351,
+        "after": null,
+        "status": "inconclusive",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.32313,
+        "lon": 32.72337,
+        "greenUp": 0.093,
+        "before": 0.466,
+        "after": 0.559,
+        "status": "green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.32313,
+        "lon": 32.69671,
+        "greenUp": -0.083,
+        "before": 0.362,
+        "after": 0.279,
+        "status": "not_green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.31646,
+        "lon": 32.70004,
+        "greenUp": 0.073,
+        "before": 0.468,
+        "after": 0.541,
+        "status": "green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.31312,
+        "lon": 32.70004,
+        "greenUp": 0.052,
+        "before": 0.354,
+        "after": 0.406,
+        "status": "green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.37646,
+        "lon": 32.69671,
+        "greenUp": -0.043,
+        "before": 0.421,
+        "after": 0.378,
+        "status": "green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.34646,
+        "lon": 32.67671,
+        "greenUp": -0.011,
+        "before": 0.052,
+        "after": 0.041,
+        "status": "not_green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.34313,
+        "lon": 32.67338,
+        "greenUp": -0.023,
+        "before": 0.168,
+        "after": 0.145,
+        "status": "not_green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.30979,
+        "lon": 32.73671,
+        "greenUp": 0.117,
+        "before": 0.372,
+        "after": 0.489,
+        "status": "green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.30313,
+        "lon": 32.72337,
+        "greenUp": 0.097,
+        "before": 0.657,
+        "after": 0.754,
+        "status": "green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.37979,
+        "lon": 32.68337,
+        "greenUp": 0.12,
+        "before": 0.673,
+        "after": 0.793,
+        "status": "green",
+        "plantedAt": 1788220800000
+      }
+    ],
+    "method": "Demo lot: real data, simulated lot. The fields are ESA WorldCover cropland points within 5 km of the demo farm near Mukono, Uganda, each judged on real Sentinel-2 images for a planting on 2026-09-01. Which fields belong to this lot is simulated: the demo grouped fields that did not green up. Its 13 controls are all the other points. Each field's Sentinel-2 green-up, as in the claim check: NDVI 3 to 8 weeks after planting against the 60 days before. Flagged when at least 60% of the lot's fields show no green-up and at least 60% of the controls did; healthy when most of the lot's fields greened. Score: 100 × the lot's green share ÷ the controls' green share, capped at 100.",
+    "demo": true,
+    "anchorTx": null
+  },
+  {
+    "batchName": "44656d6f206c6f742042",
+    "status": "healthy",
+    "score": 100,
+    "fields": [
+      {
+        "lat": 0.33979,
+        "lon": 32.70338,
+        "greenUp": 0.271,
+        "before": 0.154,
+        "after": 0.425,
+        "status": "green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.33312,
+        "lon": 32.72004,
+        "greenUp": 0.155,
+        "before": 0.157,
+        "after": 0.312,
+        "status": "green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.32313,
+        "lon": 32.72337,
+        "greenUp": 0.093,
+        "before": 0.466,
+        "after": 0.559,
+        "status": "green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.31646,
+        "lon": 32.70004,
+        "greenUp": 0.073,
+        "before": 0.468,
+        "after": 0.541,
+        "status": "green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.31312,
+        "lon": 32.70004,
+        "greenUp": 0.052,
+        "before": 0.354,
+        "after": 0.406,
+        "status": "green",
+        "plantedAt": 1788220800000
+      }
+    ],
+    "controls": [
+      {
+        "lat": 0.34496,
+        "lon": 32.71154,
+        "greenUp": -0.02,
+        "before": 0.102,
+        "after": 0.082,
+        "status": "not_green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.33312,
+        "lon": 32.70671,
+        "greenUp": -0.01,
+        "before": 0.144,
+        "after": 0.134,
+        "status": "not_green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.33312,
+        "lon": 32.70004,
+        "greenUp": 0.06,
+        "before": 0.235,
+        "after": 0.295,
+        "status": "not_green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.33646,
+        "lon": 32.69338,
+        "greenUp": 0.026,
+        "before": 0.269,
+        "after": 0.295,
+        "status": "not_green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.35646,
+        "lon": 32.69338,
+        "greenUp": 0.011,
+        "before": 0.313,
+        "after": 0.324,
+        "status": "not_green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.32646,
+        "lon": 32.70004,
+        "greenUp": null,
+        "before": 0.351,
+        "after": null,
+        "status": "inconclusive",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.32313,
+        "lon": 32.69671,
+        "greenUp": -0.083,
+        "before": 0.362,
+        "after": 0.279,
+        "status": "not_green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.37646,
+        "lon": 32.69671,
+        "greenUp": -0.043,
+        "before": 0.421,
+        "after": 0.378,
+        "status": "green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.34646,
+        "lon": 32.67671,
+        "greenUp": -0.011,
+        "before": 0.052,
+        "after": 0.041,
+        "status": "not_green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.34313,
+        "lon": 32.67338,
+        "greenUp": -0.023,
+        "before": 0.168,
+        "after": 0.145,
+        "status": "not_green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.30979,
+        "lon": 32.73671,
+        "greenUp": 0.117,
+        "before": 0.372,
+        "after": 0.489,
+        "status": "green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.30313,
+        "lon": 32.72337,
+        "greenUp": 0.097,
+        "before": 0.657,
+        "after": 0.754,
+        "status": "green",
+        "plantedAt": 1788220800000
+      },
+      {
+        "lat": 0.37979,
+        "lon": 32.68337,
+        "greenUp": 0.12,
+        "before": 0.673,
+        "after": 0.793,
+        "status": "green",
+        "plantedAt": 1788220800000
+      }
+    ],
+    "method": "Demo lot: real data, simulated lot. The fields are ESA WorldCover cropland points within 5 km of the demo farm near Mukono, Uganda, each judged on real Sentinel-2 images for a planting on 2026-09-01. Which fields belong to this lot is simulated: the demo grouped fields that greened. Its 13 controls are all the other points. Each field's Sentinel-2 green-up, as in the claim check: NDVI 3 to 8 weeks after planting against the 60 days before. Flagged when at least 60% of the lot's fields show no green-up and at least 60% of the controls did; healthy when most of the lot's fields greened. Score: 100 × the lot's green share ÷ the controls' green share, capped at 100.",
+    "demo": true,
+    "anchorTx": null
+  }
+]

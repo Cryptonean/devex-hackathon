@@ -8,7 +8,8 @@
 //   Sentinel-2 NDVI check for it, and the rain over days 7-20 after it (both
 //   sources must call it adequate);
 // - the weather oracle's demo reading: the driest 14 days of Jan-Nov 2026 at
-//   the demo farm, as the mean of both sources in tenths of a millimetre.
+//   the demo farm, each source's total and their mean in tenths of a
+//   millimetre (committee members 0 and 1 sign a source each, member 2 the mean).
 
 import { writeFileSync } from "node:fs";
 
@@ -63,6 +64,7 @@ const weather = {
   ...spell,
   rainfall: Math.round((best.tenths[0] + best.tenths[1]) / 2),
   sources: year.map((s, i) => `${s.source} ${(best.tenths[i] / 10).toFixed(1)} mm, ${spell.from} to ${spell.to}`),
+  bySource: year.map((s, i) => ({ source: s.source, tenths: best.tenths[i] })),
 };
 say(`dry spell ${spell.from} to ${spell.to}: ${weather.rainfall / 10} mm (${weather.sources.join("; ")})`);
 
