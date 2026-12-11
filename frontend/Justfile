@@ -1,0 +1,26 @@
+# Frontend component (Vite + React): the Seedproof journey in the browser,
+# on preprod. Imports the off-chain package (file:../off-chain), so build
+# off-chain first (`just -f off-chain/Justfile build`).
+# Part of devex-hackathon
+
+# Install dependencies only when needed — node_modules is missing, or
+# package.json changed since the last install.
+_install:
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+
+# Type-check and bundle the static site into dist/. VITE_CHAIN_URL and
+# VITE_VERIFIER_URL (env or .env.local) choose where the built site connects.
+build: _install
+    @npm run --silent build
+
+# Unit tests: no network.
+test: _install
+    @npx vitest run
+
+# Serve on http://localhost:5173; /api/chain/* goes to Demeter preprod with
+# DEMETER_API_KEY from .env.local (never sent to the browser).
+dev: _install
+    npx vite --port 5173 --strictPort
+
+clean:
+    @rm -rf node_modules dist

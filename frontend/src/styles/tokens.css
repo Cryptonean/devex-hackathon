@@ -1,0 +1,38 @@
+/* Seed packet and field notebook: warm paper, deep green and soil-brown ink.
+   Stamp red is for errors only. */
+:root {
+  --paper: #f4efe3;
+  --paper-raised: #fbf8f0;
+  --paper-deep: #e9e0ca;
+  --rule: #d3c6a8;
+  --ink: #1f3d2b;
+  --ink-soft: #4f5f53;
+  --soil: #6b4a2b;
+  --soil-dark: #4a321c;
+  --stamp-red: #b5432f;
+  --error-ink: #7d2b1d;
+  --error-wash: #f3e0d6;
+  --ok-wash: #e2e8d6;
+
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+
+  --text-sm: 0.875rem;
+  --text-base: clamp(1rem, 0.96rem + 0.2vw, 1.0625rem);
+  --text-lg: 1.25rem;
+  --text-xl: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+  --text-hero: clamp(2.2rem, 1.4rem + 3.6vw, 4rem);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+
+  --radius: 3px;
+  --press: 0 3px 0 var(--soil-dark);
+  --duration-fast: 120ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
