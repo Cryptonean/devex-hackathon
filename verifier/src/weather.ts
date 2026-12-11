@@ -99,6 +99,10 @@ export function geohashCentre(hash: string): LatLon {
 
 export const isArea = (area: unknown): area is string => typeof area === "string" && /^[0-9b-hjkmnp-z]{5}$/.test(area);
 
+/** Whether this window is read from the demo farm's stored past dry spell (see weatherReading). */
+export const usesDemoSpell = (w: { area: string; windowStart: number; windowEnd: number }, demoArea: string): boolean =>
+  w.area === demoArea && w.windowEnd - w.windowStart <= DEMO_WINDOW_MAX_MS;
+
 const u64 = (n: number): string => {
   if (!Number.isSafeInteger(n) || n < 0) throw new Error("A weather message number must be a non-negative whole number");
   return n.toString(16).padStart(16, "0");
@@ -150,7 +154,7 @@ export async function weatherReading(
   let mean: number;
   let sources: string[];
   let note: string | undefined;
-  if (area === d.demoArea && windowEnd - windowStart <= DEMO_WINDOW_MAX_MS) {
+  if (usesDemoSpell({ area, windowStart, windowEnd }, d.demoArea)) {
     ({ bySource: known, rainfall: mean, sources } = d.demo);
     note = `Demo reading: the real rainfall at the demo farm in a past dry spell (${d.demo.from} to ${d.demo.to}), not in this window`;
   } else {

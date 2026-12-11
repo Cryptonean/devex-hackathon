@@ -1,17 +1,31 @@
-import type { Vote } from "devex-hackathon-off-chain";
+import type { PolicyTerms, Vote } from "devex-hackathon-off-chain";
 
 import { ClaimError } from "../claims.js";
 import { isDemoFarm } from "../field.js";
+import { messageOf } from "../http.js";
 import { DEMO_FARM } from "../location.js";
 import { RateLimit } from "../ratelimit.js";
+import { geohashEncode } from "../weather.js";
 import type { BagPool, DemoBag, ShownBag } from "./bags.js";
 import { Jobs, type LatLon, MaybeSentError, type MenuActions, PhoneError, type PhoneCover, runMenu } from "./menu.js";
-import type { PhoneWallets } from "./wallets.js";
+import type { PhoneWallet, PhoneWallets } from "./wallets.js";
 
 // The phone service: the menu, run for one phone user at a time over their
 // custodial wallet, the demo bag pool, the chain and the verifier committee.
 // Every channel (the in-app simulator, Africa's Talking, Telegram) goes
-// through `answer`.
+// through `answer`. Each activation with a field pin also gets rain cover
+// from the demo seed company, which the weather keeper pays by itself.
+
+/** Rain cover: 5 tUSD (6 decimals) when under 20 mm of rain falls on the field's geohash-5 area in the window. */
+export const RAIN_PAYOUT = 5_000_000n;
+export const RAIN_THRESHOLD_TENTHS = 200;
+export const RAIN_WINDOW_MS = 14 * 86_400_000;
+/**
+ * On the demo farm, a window as short as the one-click demo's: the weather
+ * reading answers it with the farm's stored past dry spell, so the keeper
+ * pays a few minutes later.
+ */
+export const RAIN_DEMO_WINDOW_MS = 2 * 60_000;
 
 export type Photo = { bytes: Uint8Array; mime: string };
 
@@ -27,6 +41,8 @@ export type PhoneChain = {
   ): Promise<string>;
   /** The payment key hash of phone wallet `account`. */
   keyHash(account: number): Promise<string>;
+  /** Issue rain cover for phone wallet `account` from the demo seed company; resolves to the tx hash. Absent: no rain cover. */
+  rainCover?: (account: number, terms: Omit<PolicyTerms, "farmer">) => Promise<string>;
 };
 
 /** What the verifier committee says about a claim. */
@@ -92,6 +108,8 @@ export type PhoneDeps = {
   submitClaim: SubmitClaim;
   /** Whether the tap can fund one more new phone wallet now (today's budget left, and kits above the demo tap's reserve). */
   canFund: () => Promise<boolean>;
+  /** Farmer key hash to Telegram chat, recorded on a Telegram user's activation (data/telegram-chats.json). */
+  telegramChats?: { record(farmer: string, chatId: number): void };
   now: () => number;
   log?: (message: string) => void;
 };
@@ -101,8 +119,9 @@ export type Phone = {
    * The USSD reply to `text` (the session's inputs joined by "*") from `user`.
    * `origin` is where the request came from, for the limit on new phones: an
    * IP, or the channel "telegram" or "at"; `waitMs` is how long the channel can wait.
+   * `telegramChat`: the Telegram chat asking, the only channel that can be told later that a rain cover paid.
    */
-  answer(user: string, text: string, o: { waitMs: number; origin: string }): Promise<string>;
+  answer(user: string, text: string, o: { waitMs: number; origin: string; telegramChat?: number }): Promise<string>;
   setField(user: string, at: LatLon): Promise<void>;
   /** Keep a photo for the user's next claim. */
   attachPhoto(user: string, photo: Photo): void;
@@ -133,21 +152,46 @@ export function createPhone(d: PhoneDeps): Phone {
   const newPerDay = new RateLimit({ max: 100, windowMs: 86_400_000 });
   let photos: ReadonlyMap<string, Photo> = new Map();
 
-  const actions: MenuActions = {
-    async activate(user, code) {
-      const wallet = d.wallets.open(user);
-      if (!wallet.fundTx) throw new PhoneError(SETTING_UP);
-      const bag = d.bags.take(code);
+  /** Rain cover for a wallet with a field pin: its payout, or undefined when none was issued. Never throws. */
+  async function rainCover({ account, field }: PhoneWallet): Promise<bigint | undefined> {
+    if (!field || !d.chain.rainCover) return undefined;
+    const windowStart = d.now();
+    const windowMs = isDemoFarm(field, DEMO_FARM) ? RAIN_DEMO_WINDOW_MS : RAIN_WINDOW_MS;
+    const terms = { area: geohashEncode(field), windowStart, windowEnd: windowStart + windowMs, threshold: RAIN_THRESHOLD_TENTHS, payout: RAIN_PAYOUT };
+    try {
+      d.log?.(`Phone wallet ${account}: rain cover issued in ${await d.chain.rainCover(account, terms)}`);
+      return RAIN_PAYOUT;
+    } catch (e) {
+      d.log?.(`Phone wallet ${account}: no rain cover (${messageOf(e instanceof MaybeSentError ? e.cause : e)})`);
+      return undefined;
+    }
+  }
+
+  async function activate(user: string, code: string, telegramChat?: number): Promise<{ txHash: string; index: number; rain?: bigint }> {
+    const wallet = d.wallets.open(user);
+    if (!wallet.fundTx) throw new PhoneError(SETTING_UP);
+    const bag = d.bags.take(code);
+    let txHash: string;
+    try {
+      txHash = await d.chain.activate(wallet.account, bag, wallet.field);
+    } catch (e) {
+      // A tx that may be on chain keeps its code; so does a code the chain says is used.
+      if (e instanceof MaybeSentError) throw e;
+      if (e instanceof Error && USED_ON_CHAIN.test(e.message)) throw new PhoneError("That code was already used: the bag may be fake.");
+      d.bags.release(code);
+      throw e;
+    }
+    if (telegramChat !== undefined && d.telegramChats) {
       try {
-        return { txHash: await d.chain.activate(wallet.account, bag, wallet.field), index: bag.index };
+        d.telegramChats.record(await d.chain.keyHash(wallet.account), telegramChat);
       } catch (e) {
-        // A tx that may be on chain keeps its code; so does a code the chain says is used.
-        if (e instanceof MaybeSentError) throw e;
-        if (e instanceof Error && USED_ON_CHAIN.test(e.message)) throw new PhoneError("That code was already used: the bag may be fake.");
-        d.bags.release(code);
-        throw e;
+        d.log?.(`Phone wallet ${wallet.account}: Telegram chat not saved (${messageOf(e)})`);
       }
-    },
+    }
+    return { txHash, index: bag.index, rain: await rainCover(wallet) };
+  }
+
+  const actions: Omit<MenuActions, "activate"> = {
     async covers(user) {
       const wallet = d.wallets.get(user);
       return wallet ? d.chain.covers(wallet.account) : [];
@@ -187,7 +231,8 @@ export function createPhone(d: PhoneDeps): Phone {
         if (!(await d.canFund())) return BUSY;
       }
       d.wallets.open(user);
-      return runMenu({ user, text, now }, actions, { jobs, waitMs: o.waitMs, log: d.log });
+      const menuActions = { ...actions, activate: (u: string, code: string) => activate(u, code, o.telegramChat) };
+      return runMenu({ user, text, now }, menuActions, { jobs, waitMs: o.waitMs, log: d.log });
     },
     setField: actions.setField,
     attachPhoto(user, photo) {

@@ -6,7 +6,7 @@ import {
   MeshWallet,
   type UTxO,
 } from "@meshsdk/core";
-import type { BatchTerms, CodeTree, FurrowContract } from "devex-hackathon-off-chain";
+import type { BatchTerms, CodeTree, FurrowContract, WeatherContract } from "devex-hackathon-off-chain";
 
 import type { SignedTx } from "../broadcast.js";
 import type { TapResult, TapTargets } from "../tap.js";
@@ -18,10 +18,14 @@ import type { PhoneChain } from "./service.js";
 // verifier for phone wallets and for the demo seed company, each one an
 // account of the verifier's mnemonic (see wallets.ts for the account ranges).
 // Funding goes through the tap's kits: a phone wallet's kit pays its company
-// half to the demo seed company, which registers the demo batches from it.
+// half to the demo seed company, which registers the demo batches and issues
+// the farmers' rain cover from it. The company's txs run one at a time, each
+// after the last one is on chain, so two never spend the same coin.
 
 /** What the phone service needs of Furrow. */
 export type PhoneContract = Pick<FurrowContract, "activate" | "coversOf" | "findBatch" | "registerBatch" | "pay">;
+/** What the phone service needs of the weather cover. */
+export type PhoneWeather = Pick<WeatherContract, "issue">;
 
 type Wallet = { getChangeAddress(): Promise<string> };
 
@@ -46,6 +50,8 @@ export type PhoneChainDeps<W extends Wallet> = {
   walletFor: (account: number) => Promise<W>;
   /** Furrow with `wallet` as its payer and signer. */
   contractFor: (wallet: W) => PhoneContract;
+  /** The weather cover with `wallet` as its company. Absent: no rain cover. */
+  weatherFor?: (wallet: W) => PhoneWeather;
   /** The tap: one kit, half to `company`, half to `farmer`; resolves once submitted. */
   tap: (to: TapTargets) => Promise<TapResult>;
   /** Where a kit's farmer half goes when only the demo company needs funds. */
@@ -70,6 +76,10 @@ export function createPhoneChain<W extends Wallet>(
     }
     return contract;
   };
+  const { weatherFor } = d;
+  let companyWeather: PhoneWeather | undefined;
+  /** The demo company's txs, one after the other (see asCompany). */
+  let companyTail: Promise<unknown> = Promise.resolve();
   const addressOf = async (account: number) => (await d.walletFor(account)).getChangeAddress();
   const keyHash = async (account: number) => deserializeAddress(await addressOf(account)).pubKeyHash;
   const submit = async (built: Pick<BuiltTx, "sign" | "submit" | "txHash" | "signedTx">) => {
@@ -127,6 +137,19 @@ export function createPhoneChain<W extends Wallet>(
       return submit(await contract.pay({ ...claim, farmerAddress: await addressOf(account) }));
     },
     keyHash,
+    rainCover:
+      weatherFor &&
+      (async (account, terms) => {
+        const farmer = await keyHash(account);
+        return asCompany(
+          async () => {
+            await fundCompany(terms.payout);
+            companyWeather ??= weatherFor(await d.walletFor(BAG_COMPANY_ACCOUNT));
+            return submit(await companyWeather.issue([{ ...terms, farmer }]));
+          },
+          async (txHash) => d.waitForTx(txHash, await addressOf(BAG_COMPANY_ACCOUNT)),
+        );
+      }),
   };
 
   async function fund(account: number): Promise<string> {
@@ -136,33 +159,46 @@ export function createPhoneChain<W extends Wallet>(
 
   /** A kit sent to the demo company and not seen on chain yet: waited for, never sent twice. */
   let companyFunding: string | undefined;
-  const register: RegisterBatch = async (codes: CodeTree) => {
+  /** Tap a kit to the demo company unless it holds `stable` tUSD and its ada margin; resolves to its address. */
+  async function fundCompany(stable: bigint): Promise<string> {
     const company = await addressOf(BAG_COMPANY_ACCOUNT);
     if (companyFunding) {
       await d.waitForTx(companyFunding, company);
       companyFunding = undefined;
     }
     const held = await d.provider.fetchAddressUTxOs(company);
-    const need = (DEMO_TERMS.payoutPerBag + FEE_ALLOWANCE_PER_BAG) * BigInt(codes.size);
-    if (quantity(held, d.stableUnit) < need || quantity(held, "lovelace") < COMPANY_MIN_LOVELACE) {
+    if (quantity(held, d.stableUnit) < stable || quantity(held, "lovelace") < COMPANY_MIN_LOVELACE) {
       companyFunding = (await d.tap({ company, farmer: d.deployerAddress })).txHash;
       await d.waitForTx(companyFunding, company);
       companyFunding = undefined;
     }
-    const now = d.now();
-    const terms: BatchTerms = {
-      payoutPerBag: DEMO_TERMS.payoutPerBag,
-      upfrontPerBag: DEMO_TERMS.payoutPerBag,
-      vestMs: DEMO_TERMS.vestMs,
-      sellBy: now + DEMO_TERMS.sellByMs,
-      claimFromMs: 0,
-      claimUntilMs: DEMO_TERMS.claimUntilMs,
-    };
-    const { built, batchName } = await (await contractOf(BAG_COMPANY_ACCOUNT)).registerBatch(codes, terms);
-    // Activations read the batch from the chain: wait until it is there.
-    await d.waitForTx(await submit(built), company);
-    return { batchName, sellBy: terms.sellBy };
-  };
+    return company;
+  }
+
+  /** Run `work` after the company's last tx; the one after it also waits for `landed`. */
+  function asCompany<T>(work: () => Promise<T>, landed: (result: T) => Promise<unknown> = async () => undefined): Promise<T> {
+    const run = companyTail.then(work);
+    companyTail = run.then(landed).catch(() => undefined);
+    return run;
+  }
+
+  const register: RegisterBatch = (codes: CodeTree) =>
+    asCompany(async () => {
+      const company = await fundCompany((DEMO_TERMS.payoutPerBag + FEE_ALLOWANCE_PER_BAG) * BigInt(codes.size));
+      const now = d.now();
+      const terms: BatchTerms = {
+        payoutPerBag: DEMO_TERMS.payoutPerBag,
+        upfrontPerBag: DEMO_TERMS.payoutPerBag,
+        vestMs: DEMO_TERMS.vestMs,
+        sellBy: now + DEMO_TERMS.sellByMs,
+        claimFromMs: 0,
+        claimUntilMs: DEMO_TERMS.claimUntilMs,
+      };
+      const { built, batchName } = await (await contractOf(BAG_COMPANY_ACCOUNT)).registerBatch(codes, terms);
+      // Activations read the batch from the chain: wait until it is there.
+      await d.waitForTx(await submit(built), company);
+      return { batchName, sellBy: terms.sellBy };
+    });
 
   return { chain, fund, register };
 }

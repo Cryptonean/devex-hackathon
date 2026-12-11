@@ -34,8 +34,8 @@ export type ClaimOutcome =
 
 /** What the menu asks of the rest of the verifier, for the phone user `user`. */
 export type MenuActions = {
-  /** Activate the bag with this demo code; resolves once the tx is submitted. */
-  activate(user: string, code: string): Promise<{ txHash: string; index: number }>;
+  /** Activate the bag with this demo code; resolves once the tx is submitted. `rain`: the payout of the rain cover issued with it. */
+  activate(user: string, code: string): Promise<{ txHash: string; index: number; rain?: bigint }>;
   covers(user: string): Promise<PhoneCover[]>;
   /** Send a claim to the verifier committee, and pay it when approved. */
   claim(user: string, cover: PhoneCover): Promise<ClaimOutcome>;
@@ -208,8 +208,9 @@ export async function runMenu(
       const code = second.replace(/[\s-]/g, "");
       if (!/^\d{6,10}$/.test(code)) return NOT_A_CODE;
       return job(async () => {
-        const { txHash, index } = await a.activate(user, code);
-        return `END Covered: bag ${index + 1}. Report failed seeds with 3. Tx ${txLink(txHash)}`;
+        const { txHash, index, rain } = await a.activate(user, code);
+        const plus = rain === undefined ? "" : ` + rain cover ${fmtTusd(rain)} tUSD`;
+        return `END Covered: bag ${index + 1}${plus}. Seeds don't sprout? Choose 3. Tx ${txLink(txHash)}`;
       });
     }
     case "2:1": {

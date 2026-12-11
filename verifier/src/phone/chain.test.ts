@@ -2,7 +2,7 @@ import { pubKeyAddress, serializeAddressObj, type UTxO } from "@meshsdk/core";
 import { describe, expect, it, vi } from "vitest";
 
 import { BAG_COMPANY_ACCOUNT, type DemoBag } from "./bags.js";
-import { createPhoneChain, DEMO_TERMS, type PhoneContract } from "./chain.js";
+import { createPhoneChain, DEMO_TERMS, type PhoneContract, type PhoneWeather } from "./chain.js";
 import { MaybeSentError, PhoneError } from "./menu.js";
 
 const NOW = 1_800_000_000_000;
@@ -19,7 +19,7 @@ function built(txHash: string) {
   return { txHash, signedTx: `84${txHash}`, sign: vi.fn(async () => undefined), submit: vi.fn(async () => txHash) };
 }
 
-function setup(funds: Record<string, UTxO[]> = {}) {
+function setup(funds: Record<string, UTxO[]> = {}, o: { weather?: boolean } = { weather: true }) {
   const contracts = new Map<number, PhoneContract>();
   const contractFor = vi.fn((wallet: { account: number }) => {
     const c = {
@@ -42,19 +42,25 @@ function setup(funds: Record<string, UTxO[]> = {}) {
   const tap = vi.fn(async () => ({ txHash: "fa".repeat(32), cbor: "84" }));
   const wait = vi.fn(async () => undefined);
   const relay = vi.fn(async () => undefined);
+  const issue = vi.fn(async () => built("d4".repeat(32)));
+  const weatherFor = vi.fn((wallet: { account: number }) => ({ account: wallet.account, issue }) as unknown as PhoneWeather);
   const phoneChain = createPhoneChain({
     relay,
     provider,
     walletFor: async (account) => ({ account, getChangeAddress: async () => addrOf(account) }),
     contractFor,
+    weatherFor: o.weather ? weatherFor : undefined,
     tap,
     deployerAddress: DEPLOYER,
     stableUnit: STABLE,
     now: () => NOW,
     waitForTx: wait,
   });
-  return { ...phoneChain, contracts, provider, tap, wait, relay };
+  return { ...phoneChain, contracts, provider, tap, wait, relay, issue, weatherFor };
 }
+
+const RAIN = { area: "s8p3b", windowStart: NOW, windowEnd: NOW + 120_000, threshold: 200, payout: 5_000_000n };
+const RICH = [utxo([{ unit: "lovelace", quantity: "40000000" }, { unit: STABLE, quantity: "1000000000" }])];
 
 describe("createPhoneChain", () => {
   it("activates from the phone wallet with the bag's full code, once it holds funds", async () => {
@@ -145,6 +151,41 @@ describe("createPhoneChain", () => {
     await register(tree);
     expect(tap).toHaveBeenCalledTimes(1);
     expect(wait.mock.calls[1]).toEqual(["fa".repeat(32), addrOf(BAG_COMPANY_ACCOUNT)]);
+  });
+
+  it("issues rain cover from the demo company for the phone wallet's key, and relays it", async () => {
+    const { chain, issue, weatherFor, tap, relay } = setup({ [addrOf(BAG_COMPANY_ACCOUNT)]: RICH });
+    expect(await chain.rainCover!(1000, RAIN)).toBe("d4".repeat(32));
+    expect(weatherFor).toHaveBeenCalledWith(expect.objectContaining({ account: BAG_COMPANY_ACCOUNT }));
+    expect(issue).toHaveBeenCalledWith([{ ...RAIN, farmer: keyHash(1000) }]);
+    expect(tap).not.toHaveBeenCalled();
+    expect(relay).toHaveBeenCalledWith(expect.objectContaining({ txHash: "d4".repeat(32) }));
+  });
+
+  it("funds the demo company with a kit before rain cover when it is short", async () => {
+    const { chain, tap, wait } = setup();
+    await chain.rainCover!(1000, RAIN);
+    expect(tap).toHaveBeenCalledWith({ company: addrOf(BAG_COMPANY_ACCOUNT), farmer: DEPLOYER });
+    expect(wait).toHaveBeenCalledWith("fa".repeat(32), addrOf(BAG_COMPANY_ACCOUNT));
+  });
+
+  it("runs the demo company's txs one at a time, each after the last is on chain", async () => {
+    const { chain, register, wait, contracts } = setup({ [addrOf(BAG_COMPANY_ACCOUNT)]: RICH });
+    let landed!: () => void;
+    wait.mockImplementationOnce(() => new Promise<undefined>((r) => (landed = () => r(undefined))));
+    // The rain cover's hash comes back once submitted, without waiting for the chain.
+    expect(await chain.rainCover!(1000, RAIN)).toBe("d4".repeat(32));
+    const registering = register({ root: "00".repeat(32), size: 8, proof: () => [] });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(wait).toHaveBeenCalledWith("d4".repeat(32), addrOf(BAG_COMPANY_ACCOUNT));
+    expect(contracts.get(BAG_COMPANY_ACCOUNT)?.registerBatch).toBeUndefined();
+    landed();
+    await registering;
+    expect(contracts.get(BAG_COMPANY_ACCOUNT)!.registerBatch).toHaveBeenCalled();
+  });
+
+  it("has no rain cover without the weather contract", () => {
+    expect(setup({}, { weather: false }).chain.rainCover).toBeUndefined();
   });
 
   it("does not tap when the demo company has enough", async () => {

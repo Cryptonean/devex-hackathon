@@ -41,8 +41,14 @@ describe("runMenu", () => {
     expect(await ask("1", a)).toMatch(/^CON .*code/);
     const reply = await ask("1*1234 5678", a);
     expect(a.activate).toHaveBeenCalledWith("u1", "12345678");
-    expect(reply).toBe(`END Covered: bag 4. Report failed seeds with 3. Tx ${txLink(TX)}`);
+    expect(reply).toBe(`END Covered: bag 4. Seeds don't sprout? Choose 3. Tx ${txLink(TX)}`);
     expect(reply.length).toBeLessThanOrEqual(160);
+  });
+
+  it("names the rain cover issued with the activation, on one screen", async () => {
+    const reply = await ask("1*12345678", actions({ activate: vi.fn(async () => ({ txHash: TX, index: 7, rain: 5_000_000n })) }));
+    expect(reply).toBe(`END Covered: bag 8 + rain cover 5 tUSD. Seeds don't sprout? Choose 3. Tx ${txLink(TX)}`);
+    expect(reply.length).toBeLessThanOrEqual(SCREEN_MAX);
   });
 
   it("refuses a code that is not digits without touching the chain", async () => {

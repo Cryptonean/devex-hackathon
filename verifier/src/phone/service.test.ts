@@ -5,9 +5,11 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BagPool, type DemoBag } from "./bags.js";
-import { DEMO_DATA, MAIN, MaybeSentError, PhoneError, type PhoneCover, txLink } from "./menu.js";
+import { DEMO_DATA, MAIN, MaybeSentError, PhoneError, type PhoneCover, SCREEN_MAX, txLink } from "./menu.js";
 import { ClaimError } from "../claims.js";
-import { type CommitteeAnswer, committeeClaims, createPhone, type PhoneChain, type PhoneDeps } from "./service.js";
+import { DEMO_FARM } from "../location.js";
+import { geohashEncode } from "../weather.js";
+import { type CommitteeAnswer, committeeClaims, createPhone, type PhoneChain, type PhoneDeps, RAIN_DEMO_WINDOW_MS } from "./service.js";
 import { PHONE_ACCOUNT_BASE, PhoneWallets } from "./wallets.js";
 
 const NOW = 1_800_000_000_000;
@@ -24,7 +26,13 @@ const dirs: string[] = [];
 afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })));
 
 async function setup(
-  over: { chain?: Partial<PhoneChain>; answer?: Partial<CommitteeAnswer>; fund?: () => Promise<string>; canFund?: () => Promise<boolean> } = {},
+  over: {
+    chain?: Partial<PhoneChain>;
+    answer?: Partial<CommitteeAnswer>;
+    fund?: () => Promise<string>;
+    canFund?: () => Promise<boolean>;
+    telegramChats?: PhoneDeps["telegramChats"];
+  } = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), "phone-"));
   dirs.push(dir);
@@ -60,7 +68,7 @@ async function setup(
     ...over.answer,
   }));
   const canFund = vi.fn(over.canFund ?? (async () => true));
-  const deps: PhoneDeps = { wallets, bags, chain, submitClaim, canFund, now: () => NOW, log };
+  const deps: PhoneDeps = { wallets, bags, chain, submitClaim, canFund, telegramChats: over.telegramChats, now: () => NOW, log };
   const phone = createPhone(deps);
   // The first dial makes the wallet and funds it.
   expect(await phone.answer("u1", "", OPTS)).toBe(MAIN);
@@ -123,7 +131,7 @@ describe("createPhone", () => {
     expect(await phone.answer("u1", "4*2*-1.28333,36.81667", OPTS)).toMatch(/^END Field set/);
     const shown = bags.show()!;
     const reply = await phone.answer("u1", `1*${shown.code}`, OPTS);
-    expect(reply).toBe(`END Covered: bag ${shown.bag}. Report failed seeds with 3. Tx ${txLink(TX)}`);
+    expect(reply).toBe(`END Covered: bag ${shown.bag}. Seeds don't sprout? Choose 3. Tx ${txLink(TX)}`);
     expect(chain.activate).toHaveBeenCalledWith(
       PHONE_ACCOUNT_BASE,
       expect.objectContaining({ code: shown.code, index: shown.bag - 1, bagCode: expect.stringMatching(/^[0-9a-f]{32}$/) }),
@@ -245,6 +253,67 @@ describe("createPhone", () => {
     const code = bags.show()!.code;
     expect(await phone.answer("u1", `1*${code}`, OPTS)).toMatch(/^END Sent, but not confirmed yet/);
     expect(() => bags.take(code)).toThrow(/already used/);
+  });
+
+  describe("rain cover", () => {
+    const RAIN_TX = "9a".repeat(32);
+    const PIN = { lat: -1.28333, lon: 36.81667 };
+    const terms = (at: { lat: number; lon: number }, windowMs: number) => ({
+      area: geohashEncode(at),
+      windowStart: NOW,
+      windowEnd: NOW + windowMs,
+      threshold: 200,
+      payout: 5_000_000n,
+    });
+
+    it("is issued with each activation on the demo farm, for a 2-minute window", async () => {
+      const rainCover = vi.fn(async () => RAIN_TX);
+      const { phone, bags } = await setup({ chain: { rainCover } });
+      await phone.answer("u1", "4*1", OPTS);
+      const shown = bags.show()!;
+      const reply = await phone.answer("u1", `1*${shown.code}`, OPTS);
+      expect(rainCover).toHaveBeenCalledWith(PHONE_ACCOUNT_BASE, terms(DEMO_FARM, 120_000));
+      expect(RAIN_DEMO_WINDOW_MS).toBe(120_000);
+      expect(reply).toBe(`END Covered: bag ${shown.bag} + rain cover 5 tUSD. Seeds don't sprout? Choose 3. Tx ${txLink(TX)}`);
+      expect(reply.length).toBeLessThanOrEqual(SCREEN_MAX);
+    });
+
+    it("covers a real field pin for 14 days", async () => {
+      const rainCover = vi.fn(async () => RAIN_TX);
+      const { phone, bags } = await setup({ chain: { rainCover } });
+      await phone.answer("u1", `4*2*${PIN.lat},${PIN.lon}`, OPTS);
+      await phone.answer("u1", `1*${bags.show()!.code}`, OPTS);
+      expect(rainCover).toHaveBeenCalledWith(PHONE_ACCOUNT_BASE, terms(PIN, 14 * 86_400_000));
+    });
+
+    it("is not issued without a field pin", async () => {
+      const rainCover = vi.fn(async () => RAIN_TX);
+      const { phone, bags } = await setup({ chain: { rainCover } });
+      const shown = bags.show()!;
+      expect(await phone.answer("u1", `1*${shown.code}`, OPTS)).toBe(`END Covered: bag ${shown.bag}. Seeds don't sprout? Choose 3. Tx ${txLink(TX)}`);
+      expect(rainCover).not.toHaveBeenCalled();
+    });
+
+    it("never fails the activation when it cannot be issued", async () => {
+      const rainCover = vi.fn(async () => Promise.reject(new Error("UTxO balance insufficient")));
+      const { phone, bags, log } = await setup({ chain: { rainCover } });
+      await phone.answer("u1", "4*1", OPTS);
+      const shown = bags.show()!;
+      expect(await phone.answer("u1", `1*${shown.code}`, OPTS)).toBe(`END Covered: bag ${shown.bag}. Seeds don't sprout? Choose 3. Tx ${txLink(TX)}`);
+      expect(log).toHaveBeenCalledWith(expect.stringMatching(/no rain cover \(UTxO balance insufficient\)/));
+    });
+  });
+
+  it("records the Telegram chat of a Telegram user's activation only", async () => {
+    const record = vi.fn();
+    const { phone, bags } = await setup({ telegramChats: { record } });
+    await phone.answer("u1", `1*${bags.show()!.code}`, OPTS);
+    expect(record).not.toHaveBeenCalled();
+    // A failed activation records nothing either.
+    expect(await phone.answer("u1", "1*99999999", { ...OPTS, telegramChat: 7 })).toMatch(/not in our list/);
+    expect(record).not.toHaveBeenCalled();
+    await phone.answer("u1", `1*${bags.show()!.code}`, { ...OPTS, telegramChat: 7 });
+    expect(record).toHaveBeenCalledWith(FARMER, 7);
   });
 
   it("keeps a code the chain says is used, and says so", async () => {
