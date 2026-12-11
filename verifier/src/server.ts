@@ -20,7 +20,7 @@ import { BagPool } from "./phone/bags.js";
 import { createPhoneChain, meshWalletFor } from "./phone/chain.js";
 import { mountPhone } from "./phone/routes.js";
 import { committeeClaims, createPhone } from "./phone/service.js";
-import { startTelegram } from "./phone/telegram.js";
+import { type PaidRainCover, rainPaidNotifier, startTelegram, TelegramChats } from "./phone/telegram.js";
 import { PhoneWallets } from "./phone/wallets.js";
 import type { PhotoCheck } from "./decide.js";
 import type { DemoFarm } from "./field.js";
@@ -46,8 +46,9 @@ import { geohashEncode, weatherReading } from "./weather.js";
 // account 1 the weather keeper (fees), account 2 the Seed-Lot Index anchors
 // (fees). Accounts 1 and 2 are topped up from the deployer's plain coins.
 // Phone access (on when PHONE_SALT is set): account 10 is the demo seed
-// company that registers phone bag batches, accounts 1000 and up are the
-// farmers' phone wallets (see phone/wallets.ts).
+// company that registers phone bag batches and issues the phone farmers'
+// rain cover, accounts 1000 and up are the farmers' phone wallets (see
+// phone/wallets.ts).
 
 const CLAIMS_PATH = "data/claims.json";
 const SAMPLES_URL = new URL("../samples/samples.json", import.meta.url);
@@ -262,14 +263,17 @@ const port = whole("PORT", 8787);
 // from its own wallet (account 1 of the same words), so it never touches the
 // tap's kits; the money it moves can only go to the farmer.
 const weatherRecordOf = record.weather;
-if (weatherScript && weatherRecordOf && weatherRecordOf.scriptHash === weatherScript && record.settings) {
+const weatherDeployment =
+  weatherScript && weatherRecordOf?.scriptHash === weatherScript && record.settings
+    ? await weatherDeploymentFrom(provider, record.settings.ref, weatherRecordOf)
+    : undefined;
+const demoArea = geohashEncode(DEMO_FARM);
+type Policy = PaidRainCover & { ref: string; utxo: UTxO };
+/** Telegram notices of the keeper's payouts; set once the Telegram bot runs (phone access, below). */
+let notifyRainPaid: ((paid: Policy[], txHash: string) => Promise<void>) | undefined;
+if (weatherDeployment && weatherRecordOf) {
   const { wallet: keeperWallet, address: keeperAddress } = await feeWallet(KEEPER_ACCOUNT);
-  const weather = new WeatherContract({
-    provider,
-    network: "preprod",
-    wallet: keeperWallet,
-    deployment: await weatherDeploymentFrom(provider, record.settings.ref, weatherRecordOf),
-  });
+  const weather = new WeatherContract({ provider, network: "preprod", wallet: keeperWallet, deployment: weatherDeployment });
   if (weather.scriptHash !== weatherRecordOf.scriptHash) {
     stop("this build's weather script hash differs from the deployment record: rebuild on-chain and off-chain");
   }
@@ -279,7 +283,6 @@ if (weatherScript && weatherRecordOf && weatherRecordOf.scriptHash === weatherSc
   fundKeeper();
   setInterval(fundKeeper, 10 * 60_000).unref();
 
-  type Policy = { ref: string; area: string; windowStart: number; windowEnd: number; threshold: number; utxo: UTxO };
   startKeeper<Policy>({
     listPolicies: async () =>
       (await weather.findPolicies()).filter((p) => p.funded).map((p) => ({
@@ -288,12 +291,14 @@ if (weatherScript && weatherRecordOf && weatherRecordOf.scriptHash === weatherSc
         windowStart: p.datum.windowStart,
         windowEnd: p.datum.windowEnd,
         threshold: p.datum.threshold,
+        farmer: p.datum.farmer,
+        payout: p.datum.payoutAmount,
         utxo: p.utxo,
       })),
     reading: (area, windowStart, windowEnd) =>
       weatherReading(
         { area, windowStart: String(windowStart), windowEnd: String(windowEnd) },
-        { seed, scriptHash: weatherScript, demoArea: geohashEncode(DEMO_FARM), demo: demoFarm.weather, daily: (at, w) => dailyRain(at, w), now: Date.now },
+        { seed, scriptHash: weatherScript, demoArea, demo: demoFarm.weather, daily: (at, w) => dailyRain(at, w), now: Date.now },
       ),
     settle: async (policies, readings) => {
       const built = await weather.payout(policies.map((p) => p.utxo), readings);
@@ -302,6 +307,7 @@ if (weatherScript && weatherRecordOf && weatherRecordOf.scriptHash === weatherSc
       void relay(built);
       return built.txHash;
     },
+    onPaid: (paid, txHash) => notifyRainPaid?.(paid, txHash),
     now: Date.now,
     log,
   });
@@ -323,6 +329,8 @@ if (phoneSalt) {
     provider,
     walletFor: meshWalletFor(provider, env.mnemonic),
     contractFor: (w) => new FurrowContract({ provider, network: "preprod", wallet: w, deployment }),
+    // Rain cover on each phone activation with a field pin, issued by the demo seed company.
+    weatherFor: weatherDeployment && ((w) => new WeatherContract({ provider, network: "preprod", wallet: w, deployment: weatherDeployment })),
     tap: phoneTap.tap,
     deployerAddress: await wallet.getChangeAddress(),
     stableUnit,
@@ -331,19 +339,22 @@ if (phoneSalt) {
     relay,
   });
   const bags = new BagPool({ path: "data/phone-bags.json", register: phoneChain.register, now: Date.now, log });
+  const telegramToken = (process.env.TELEGRAM_BOT_TOKEN ?? "").trim();
+  const telegramChats = telegramToken ? new TelegramChats("data/telegram-chats.json") : undefined;
   const phone = createPhone({
     wallets: new PhoneWallets({ path: "data/phone-wallets.json", fund: phoneChain.fund, log }),
     bags,
     chain: phoneChain.chain,
     submitClaim: committeeClaims(async (claim, photo) => claimResult(await judgeClaim(appDeps, claim, photo))),
     canFund: phoneTap.canTap,
+    telegramChats,
     now: Date.now,
     log,
   });
   mountPhone(app, { phone, salt: phoneSalt, atKey, now: Date.now });
-  const telegramToken = (process.env.TELEGRAM_BOT_TOKEN ?? "").trim();
-  if (telegramToken) {
-    startTelegram({ token: telegramToken, salt: phoneSalt, phone, fetch, log });
+  if (telegramToken && telegramChats) {
+    const bot = startTelegram({ token: telegramToken, salt: phoneSalt, phone, fetch, log });
+    notifyRainPaid = rainPaidNotifier({ chats: telegramChats, notify: bot.notify, demoArea, log: bot.log });
     log("Telegram bot polling");
   }
   bags.topUp().catch((e: unknown) => log(`Phone bags: ${e instanceof Error ? e.message : String(e)}`));

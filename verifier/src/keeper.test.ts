@@ -118,6 +118,30 @@ describe("keeper", () => {
     expect(settle).not.toHaveBeenCalled();
   });
 
+  it("tells onPaid of each submitted payout, and of no failed one", async () => {
+    const settle = vi.fn(async (ps: KeeperPolicy[]) => {
+      if (ps[0]!.area === "s8p3c") throw new Error("node busy");
+      return "tx-1";
+    });
+    const onPaid = vi.fn();
+    const policies = [policy(0), policy(1), policy(2, { area: "s8p3c" })];
+    expect(await keeperTick({ listPolicies: async () => policies, reading: reading(0), settle, onPaid, now: () => NOW }, new Map())).toEqual(["tx-1"]);
+    await vi.waitFor(() => expect(onPaid).toHaveBeenCalledTimes(1));
+    expect(onPaid).toHaveBeenCalledWith([policies[0], policies[1]], "tx-1");
+  });
+
+  it("keeps paying when onPaid throws or rejects", async () => {
+    const log = vi.fn();
+    const d = { listPolicies: async () => [policy(0)], reading: reading(0), settle: async () => "tx", now: () => NOW, log };
+    const throws = () => {
+      throw new Error("bad notice");
+    };
+    expect(await keeperTick({ ...d, onPaid: throws }, new Map())).toEqual(["tx"]);
+    expect(await keeperTick({ ...d, onPaid: async () => Promise.reject(new Error("telegram down")) }, new Map())).toEqual(["tx"]);
+    await vi.waitFor(() => expect(log).toHaveBeenCalledWith("Keeper: payout notice failed (telegram down)"));
+    expect(log).toHaveBeenCalledWith("Keeper: payout notice failed (bad notice)");
+  });
+
   it("scans on start and on every interval until stopped", async () => {
     vi.useFakeTimers();
     const listPolicies = vi.fn(async () => []);

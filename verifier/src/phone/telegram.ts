@@ -1,5 +1,8 @@
 import { messageOf } from "../http.js";
 import { RateLimit } from "../ratelimit.js";
+import { usesDemoSpell } from "../weather.js";
+import { JsonFile } from "./jsonfile.js";
+import { fmtTusd, txLink } from "./menu.js";
 import type { Phone } from "./service.js";
 import { userId } from "./wallets.js";
 
@@ -78,7 +81,7 @@ export function telegramBot(d: TelegramDeps) {
   async function menu(user: string, chatId: number, steps: string[]): Promise<void> {
     // Forget the session while the menu works, so a message sent meanwhile starts afresh.
     sessions.delete(user);
-    const reply = await d.phone.answer(user, steps.join("*"), { waitMs: WAIT_MS, origin: "telegram" });
+    const reply = await d.phone.answer(user, steps.join("*"), { waitMs: WAIT_MS, origin: "telegram", telegramChat: chatId });
     const body = reply.slice(4);
     if (!reply.startsWith("CON ")) return void (await send(chatId, body, MENU_KEYBOARD));
     sessions.set(user, steps);
@@ -150,11 +153,68 @@ export function telegramBot(d: TelegramDeps) {
     return next;
   }
 
-  return { handle, poll, log };
+  /** A message the farmer did not ask for, e.g. a rain cover payout. */
+  const notify = async (chatId: number, text: string): Promise<void> => void (await send(chatId, text, MENU_KEYBOARD));
+
+  return { handle, poll, log, notify };
 }
 
-/** Run the bot until the returned function is called. Call only when TELEGRAM_BOT_TOKEN is set. */
-export function startTelegram(d: TelegramDeps): () => void {
+/** Farmer payment key hash -> Telegram chat id, recorded when a Telegram user activates a cover. */
+export class TelegramChats {
+  private chats: Readonly<Record<string, number>>;
+  private readonly file: JsonFile<Record<string, number>>;
+
+  constructor(path: string) {
+    this.file = new JsonFile(path);
+    this.chats = this.file.read({});
+  }
+
+  record(farmer: string, chatId: number): void {
+    if (this.chats[farmer] === chatId) return;
+    const next = { ...this.chats, [farmer]: chatId };
+    this.file.write(next);
+    this.chats = next;
+  }
+
+  chatOf(farmer: string): number | undefined {
+    return this.chats[farmer];
+  }
+}
+
+/** A rain cover the keeper paid, as its datum says. */
+export type PaidRainCover = { farmer: string; payout: bigint; threshold: number; area: string; windowStart: number; windowEnd: number };
+
+export function rainPaidText(p: PaidRainCover, txHash: string, demoArea: string): string {
+  const demo = usesDemoSpell(p, demoArea) ? " Demo field: stored past dry spell." : "";
+  return (
+    `Rain cover paid: ${fmtTusd(p.payout)} tUSD sent to your Seedproof wallet automatically, ` +
+    `because rain in your area was under ${p.threshold / 10} mm.${demo} Tx ${txLink(txHash)}`
+  );
+}
+
+/** The keeper's onPaid: one Telegram message per paid rain cover whose farmer is known here. Never rejects. */
+export function rainPaidNotifier(d: {
+  chats: Pick<TelegramChats, "chatOf">;
+  notify: (chatId: number, text: string) => Promise<void>;
+  /** The demo farm's geohash-5 area. */
+  demoArea: string;
+  log: (message: string) => void;
+}): (paid: PaidRainCover[], txHash: string) => Promise<void> {
+  return async (paid, txHash) => {
+    for (const p of paid) {
+      const chat = d.chats.chatOf(p.farmer);
+      if (chat === undefined) continue;
+      try {
+        await d.notify(chat, rainPaidText(p, txHash, d.demoArea));
+      } catch (e) {
+        d.log(`Telegram: rain payout notice not sent (${messageOf(e)})`);
+      }
+    }
+  };
+}
+
+/** Run the bot until `stop` is called; `notify` sends a message on its own. Call only when TELEGRAM_BOT_TOKEN is set. */
+export function startTelegram(d: TelegramDeps): { stop: () => void; notify: (chatId: number, text: string) => Promise<void>; log: (message: string) => void } {
   const bot = telegramBot(d);
   const abort = new AbortController();
   void (async () => {
@@ -170,5 +230,5 @@ export function startTelegram(d: TelegramDeps): () => void {
     }
   })();
   d.log(`Telegram bot running (${BOT_LINK})`);
-  return () => abort.abort();
+  return { stop: () => abort.abort(), notify: bot.notify, log: bot.log };
 }

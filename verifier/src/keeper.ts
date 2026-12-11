@@ -34,6 +34,8 @@ export type KeeperDeps<P extends KeeperPolicy> = {
   reading: (area: string, windowStart: number, windowEnd: number) => Promise<WeatherReadings>;
   /** Build, sign and submit one payout of `policies` with `readings` (member order); resolves to the tx hash. */
   settle: (policies: P[], readings: Reading[]) => Promise<string>;
+  /** After each submitted payout, in the background (e.g. tell the farmers); its failures are only logged. */
+  onPaid?: (policies: P[], txHash: string) => void | Promise<void>;
   now: () => number;
   log?: (message: string) => void;
 };
@@ -76,6 +78,9 @@ export async function keeperTick<P extends KeeperPolicy>(
       settled.push(now);
       hashes.push(hash);
       d.log?.(`Keeper: paid ${batch.length} policy(ies) in ${hash}`);
+      void Promise.resolve()
+        .then(() => d.onPaid?.(batch, hash))
+        .catch((e: unknown) => d.log?.(`Keeper: payout notice failed (${messageOf(e)})`));
       return true;
     } catch (e) {
       batch.forEach((p) => sent.delete(p.ref));

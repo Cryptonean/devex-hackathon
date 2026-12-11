@@ -1,8 +1,14 @@
+import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { describe, expect, it, vi } from "vitest";
 
-import { MAIN } from "./menu.js";
+import { DEMO_FARM } from "../location.js";
+import { geohashEncode } from "../weather.js";
+import { MAIN, txLink } from "./menu.js";
 import type { Phone } from "./service.js";
-import { telegramBot, type TelegramMessage } from "./telegram.js";
+import { type PaidRainCover, rainPaidNotifier, rainPaidText, telegramBot, TelegramChats, type TelegramMessage } from "./telegram.js";
 import { userId } from "./wallets.js";
 
 const SALT = "s".repeat(32);
@@ -42,7 +48,7 @@ describe("telegramBot", () => {
   it("shows the menu with a button per option", async () => {
     const { bot, phone, replies } = setup();
     await bot.handle(msg({ text: "/start" }));
-    expect(phone.answer).toHaveBeenCalledWith(USER, "", expect.objectContaining({ origin: "telegram" }));
+    expect(phone.answer).toHaveBeenCalledWith(USER, "", expect.objectContaining({ origin: "telegram", telegramChat: 7 }));
     const [reply] = replies();
     expect(reply.chat_id).toBe(7);
     expect(reply.text).toBe(MAIN.slice(4));
@@ -102,6 +108,12 @@ describe("telegramBot", () => {
     expect(await bot.poll(12)).toBe(12);
   });
 
+  it("sends a notice with the menu buttons", async () => {
+    const { bot, replies } = setup();
+    await bot.notify(7, "Rain cover paid");
+    expect(replies()).toEqual([expect.objectContaining({ chat_id: 7, text: "Rain cover paid", reply_markup: expect.objectContaining({ keyboard: expect.any(Array) }) })]);
+  });
+
   it("never logs the token", async () => {
     const { bot, log } = setup();
     const failing = telegramBot({
@@ -113,7 +125,66 @@ describe("telegramBot", () => {
     });
     await expect(failing.poll(0)).rejects.toThrow(/Unauthorized/);
     await failing.handle(msg({ text: "/start" }));
+    await rainPaidNotifier({ chats: { chatOf: () => 7 }, notify: failing.notify, demoArea: DEMO_AREA, log: failing.log })([PAID], PAY_TX);
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/rain payout notice not sent \(Telegram sendMessage failed: Unauthorized\)/));
     expect(log.mock.calls.flat().join(" ")).not.toContain(TOKEN);
     void bot;
+  });
+});
+
+const DEMO_AREA = geohashEncode(DEMO_FARM);
+const PAY_TX = "ef".repeat(32);
+const FARMER = "0a".repeat(28);
+/** A real field's 14-day rain cover, as its datum says. */
+const PAID: PaidRainCover = { farmer: FARMER, payout: 5_000_000n, threshold: 200, area: "kzf0t", windowStart: 0, windowEnd: 14 * 86_400_000 };
+
+describe("TelegramChats", () => {
+  it("keeps each farmer's chat in a file only the server's user can read", () => {
+    const dir = mkdtempSync(join(tmpdir(), "chats-"));
+    try {
+      const path = join(dir, "telegram-chats.json");
+      new TelegramChats(path).record(FARMER, 7);
+      expect(statSync(path).mode & 0o777).toBe(0o600);
+      const again = new TelegramChats(path);
+      expect(again.chatOf(FARMER)).toBe(7);
+      expect(again.chatOf("0b".repeat(28))).toBeUndefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("rainPaidNotifier", () => {
+  it("sends one message per paid policy of a known Telegram farmer, with its own amount and threshold", async () => {
+    const notify = vi.fn(async () => undefined);
+    const chats = { chatOf: (farmer: string) => (farmer === FARMER ? 7 : undefined) };
+    const other = { ...PAID, farmer: "0b".repeat(28) };
+    await rainPaidNotifier({ chats, notify, demoArea: DEMO_AREA, log: vi.fn() })([{ ...PAID, payout: 12_500_000n, threshold: 155 }, other], PAY_TX);
+    expect(notify.mock.calls).toEqual([
+      [
+        7,
+        `Rain cover paid: 12.5 tUSD sent to your Seedproof wallet automatically, because rain in your area was under 15.5 mm. Tx ${txLink(PAY_TX)}`,
+      ],
+    ]);
+  });
+
+  it("says when the demo farm's stored dry spell answered", () => {
+    const demo = { ...PAID, area: DEMO_AREA, windowStart: 0, windowEnd: 120_000 };
+    expect(rainPaidText(demo, PAY_TX, DEMO_AREA)).toBe(
+      "Rain cover paid: 5 tUSD sent to your Seedproof wallet automatically, because rain in your area was under 20 mm. " +
+        `Demo field: stored past dry spell. Tx https://preprod.cardanoscan.io/transaction/${PAY_TX}`,
+    );
+    // A real field in the same area, over 14 days, was read for real.
+    expect(rainPaidText({ ...PAID, area: DEMO_AREA }, PAY_TX, DEMO_AREA)).not.toContain("Demo field");
+  });
+
+  it("logs a failed send and goes on with the next one", async () => {
+    const notify = vi.fn().mockRejectedValueOnce(new Error("Telegram sendMessage failed: chat not found")).mockResolvedValue(undefined);
+    const log = vi.fn();
+    const second = { ...PAID, farmer: "0b".repeat(28) };
+    const notifier = rainPaidNotifier({ chats: { chatOf: () => 7 }, notify, demoArea: DEMO_AREA, log });
+    await expect(notifier([PAID, second], PAY_TX)).resolves.toBeUndefined();
+    expect(notify).toHaveBeenCalledTimes(2);
+    expect(log).toHaveBeenCalledWith("Telegram: rain payout notice not sent (Telegram sendMessage failed: chat not found)");
   });
 });
