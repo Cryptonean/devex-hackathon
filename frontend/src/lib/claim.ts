@@ -1,4 +1,5 @@
 import { verifierUrl } from "./chain";
+import type { Committee, Vote } from "./committee";
 
 // Talking to the verifier: the demo tap and claims. Every failure becomes a
 // plain sentence the screen can show next to a Retry button.
@@ -8,9 +9,18 @@ export type ClaimResult = {
   decision: "approved" | "manual_review";
   reasons: string[];
   evidence: string;
+  /** The single-key verdict of earlier verifiers; the committee sends `votes`. */
   verdict?: string;
   validUntil?: number;
+  /** How each of the three members voted (absent in answers stored before the committee). */
+  committee?: Committee;
+  /** The approving members' signatures, ascending by member: what `pay` needs. */
+  votes?: Vote[];
+  /** The field the checks were about, when the verifier says. */
+  field?: { lat: number; lon: number; source?: "pin" | "demo" };
 };
+
+export const UNREADABLE = "The verifier sent an answer this app cannot read";
 
 export type ClaimInput = {
   batchName: string;
@@ -20,13 +30,13 @@ export type ClaimInput = {
   location?: { lat: number; lon: number };
 };
 
-type VerifierOptions = { fetch?: typeof fetch; baseUrl?: string; timeoutMs?: number };
+export type VerifierOptions = { fetch?: typeof fetch; baseUrl?: string; timeoutMs?: number };
 
 const CLAIM_TIMEOUT_MS = 60_000; // the photo check alone may take up to 35 s
 const TAP_TIMEOUT_MS = 240_000; // the tap waits for its transaction to confirm
 const MAX_PHOTO_SIDE = 1600;
 
-async function askVerifier<T>(path: string, init: RequestInit, opts: VerifierOptions, timeoutMs: number): Promise<T> {
+export async function askVerifier<T>(path: string, init: RequestInit, opts: VerifierOptions, timeoutMs: number): Promise<T> {
   const doFetch = opts.fetch ?? fetch;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? timeoutMs);
@@ -50,9 +60,12 @@ async function askVerifier<T>(path: string, init: RequestInit, opts: VerifierOpt
     if (typeof error === "string" && error) throw new Error(error);
     throw new Error(`The verifier had a problem (error ${reply.status}). Try again in a moment.`);
   }
-  if (body === undefined) throw new Error("The verifier sent an answer this app cannot read");
+  if (body === undefined) throw new Error(UNREADABLE);
   return body as T;
 }
+
+const isVote = (v: unknown): v is Vote =>
+  Number.isInteger((v as Vote)?.member) && /^[0-9a-f]+$/i.test(String((v as Vote)?.signature ?? ""));
 
 export async function submitClaim(input: ClaimInput, opts: VerifierOptions = {}): Promise<ClaimResult> {
   const form = new FormData();
@@ -65,9 +78,9 @@ export async function submitClaim(input: ClaimInput, opts: VerifierOptions = {})
     form.set("lon", String(input.location.lon));
   }
   const result = await askVerifier<ClaimResult>("/api/claims", { method: "POST", body: form }, opts, CLAIM_TIMEOUT_MS);
-  if (result.decision !== "approved" && result.decision !== "manual_review") {
-    throw new Error("The verifier sent an answer this app cannot read");
-  }
+  if (result.decision !== "approved" && result.decision !== "manual_review") throw new Error(UNREADABLE);
+  if (result.votes !== undefined && !(Array.isArray(result.votes) && result.votes.every(isVote))) throw new Error(UNREADABLE);
+  if (result.committee !== undefined && !Array.isArray(result.committee?.members)) throw new Error(UNREADABLE);
   return result;
 }
 
@@ -82,7 +95,7 @@ export async function requestTapTx(to: { company: string; farmer: string }, opts
     opts,
     TAP_TIMEOUT_MS,
   );
-  if (!/^[0-9a-f]{64}$/i.test(result.txHash ?? "")) throw new Error("The verifier sent an answer this app cannot read");
+  if (!/^[0-9a-f]{64}$/i.test(result.txHash ?? "")) throw new Error(UNREADABLE);
   return { txHash: result.txHash, cbor: typeof result.cbor === "string" ? result.cbor : undefined };
 }
 

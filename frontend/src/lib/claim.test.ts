@@ -52,6 +52,18 @@ describe("submitClaim", () => {
     expect(form!.has("lat")).toBe(false);
   });
 
+  it("keeps the committee's votes, and refuses votes it cannot use", async () => {
+    const committee = { quorum: 2, members: [{ member: 0, name: "Photo AI", vote: "approve", reasons: ["Unsprouted seed."] }] };
+    const votes = [{ member: 0, signature: "aa".repeat(64) }, { member: 1, signature: "bb".repeat(64) }];
+    const answering = (body: unknown) => (async () => new Response(JSON.stringify(body))) as typeof fetch;
+    const result = await submitClaim(input, { fetch: answering({ ...answer, committee, votes }), baseUrl: "http://v" });
+    expect(result.votes).toEqual(votes);
+    expect(result.committee?.members[0]?.name).toBe("Photo AI");
+    await expect(
+      submitClaim(input, { fetch: answering({ ...answer, votes: [{ member: "x", signature: "zz" }] }), baseUrl: "http://v" }),
+    ).rejects.toThrow("cannot read");
+  });
+
   it("submitClaim reports a verifier outage plainly", async () => {
     const down = (async () => {
       throw new TypeError("Failed to fetch");

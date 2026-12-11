@@ -3,10 +3,13 @@ import { useEffect, useState } from "react";
 import type { ScreenProps } from "../App";
 import { getContract } from "../lib/chain";
 import { type ClaimResult, shrinkPhoto, submitClaim } from "../lib/claim";
+import { canPay } from "../lib/committee";
 import { fmtCountdown, fmtTime, fmtUnits, shortHash } from "../lib/format";
 import { CHAIN_LAG_MS, gate, runTx } from "../lib/steps";
 import { useNow } from "../lib/useNow";
 import type { RoleWallet } from "../lib/wallets";
+import { Committee } from "./Committee";
+import { ClaimFieldView } from "./SatelliteView";
 import { ActionButton, useAction } from "./Step";
 import { CoverCertificate } from "./cip113/CoverCertificate";
 
@@ -32,7 +35,7 @@ type Props = Pick<ScreenProps, "session" | "update" | "addActivity"> & {
   onChanged: (notice?: string) => void;
 };
 
-function Verdict({ result, now }: { result: ClaimResult; now: number }) {
+function Verdict({ result, now, activatedAt }: { result: ClaimResult; now: number; activatedAt: number }) {
   const approved = result.decision === "approved";
   return (
     <div className={`verdict verdict--${approved ? "ok" : "review"}`}>
@@ -41,16 +44,20 @@ function Verdict({ result, now }: { result: ClaimResult; now: number }) {
         {approved && result.validUntil !== undefined && (
           <span className="small muted">
             {" "}
-            Signed verdict valid until {fmtTime(result.validUntil)}
+            Signatures valid until {fmtTime(result.validUntil)}
             {result.validUntil <= now && " (expired: send the claim again)"}
           </span>
         )}
       </p>
-      <ul className="verdict__reasons">
-        {result.reasons.map((r) => (
-          <li key={r}>{r}</li>
-        ))}
-      </ul>
+      {result.committee ? (
+        <Committee claim={result} satellite={<ClaimFieldView field={result.field} activatedAt={activatedAt} />} />
+      ) : (
+        <ul className="verdict__reasons">
+          {result.reasons.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+      )}
       {!approved && (
         <p className="small">
           A person will look at this claim. You can also send another photo.
@@ -82,7 +89,7 @@ export function CoverCard({ cover, farmer, samples, session, update, addActivity
     cover.opensAt === undefined ? undefined : gate(now, cover.opensAt + CHAIN_LAG_MS, cover.claimUntil);
   const windowOpen = claimGate?.state === "open";
   const pastWindow = now >= cover.claimUntil;
-  const verdictLive = stored?.decision === "approved" && stored.verdict && (stored.validUntil ?? 0) > now;
+  const verdictLive = stored !== undefined && canPay(stored, now);
   const busy = [send, pay, expire].some((a) => a.state.status === "running");
 
   const pickSample = async (url: string) => {
@@ -95,7 +102,7 @@ export function CoverCard({ cover, farmer, samples, session, update, addActivity
       if (!photo) throw new Error("Choose a photo of the field first");
       stage("Preparing the photo…");
       const upload = photo.sample ? photo.blob : await shrinkPhoto(photo.blob);
-      stage("The verifier is checking the photo, the rain and the satellite view of the field. Up to 30 seconds…");
+      stage("Three verifiers are checking: the photo, the satellite view of the field, and the rain and records. Up to 30 seconds…");
       const result = await submitClaim({
         batchName: cover.batchName,
         index: cover.index,
@@ -107,16 +114,17 @@ export function CoverCard({ cover, farmer, samples, session, update, addActivity
 
   const runPay = () =>
     pay.run(async (stage) => {
-      if (!stored?.verdict || stored.validUntil === undefined) throw new Error("There is no signed verdict yet");
+      if (!stored || !canPay(stored, Date.now())) throw new Error("There are not enough live committee signatures: send the claim again");
+      const { evidence, validUntil, votes } = stored;
       const contract = await getContract(farmer.wallet);
       const hash = await runTx(
         () =>
           contract.pay({
             batchName: cover.batchName,
             index: cover.index,
-            evidence: stored.evidence,
-            validUntil: stored.validUntil!,
-            verdict: stored.verdict!,
+            evidence,
+            validUntil: validUntil!,
+            votes: votes!,
             farmerAddress: farmer.address,
           }),
         { key: `pay:${key}`, wallet: farmer, label: `Claim paid, bag ${cover.index + 1}`, onActivity: addActivity, onStage: stage },
@@ -206,7 +214,7 @@ export function CoverCard({ cover, farmer, samples, session, update, addActivity
             blocked={cover.opensAt === undefined ? "The batch is closed" : !photo ? "Choose a photo first" : undefined}
             kind={verdictLive ? "quiet" : "primary"}
           />
-          {stored && <Verdict result={stored} now={now} />}
+          {stored && <Verdict result={stored} now={now} activatedAt={cover.activatedAt} />}
           {stored?.decision === "approved" && (
             <ActionButton
               label="Get paid"
@@ -214,7 +222,7 @@ export function CoverCard({ cover, farmer, samples, session, update, addActivity
               onRun={runPay}
               now={now}
               gate={claimGate}
-              blocked={verdictLive ? undefined : "The verdict has expired: send the claim again"}
+              blocked={verdictLive ? undefined : "The signatures have expired or are too few: send the claim again"}
             />
           )}
         </section>
