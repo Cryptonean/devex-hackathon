@@ -1,0 +1,73 @@
+{
+  "lat": 0.34496,
+  "lon": 32.71154,
+  "plantedAt": 1788220800000,
+  "rainWindow": {
+    "from": "2026-09-08",
+    "to": "2026-09-21"
+  },
+  "rainTotals": [
+    {
+      "source": "Open-Meteo",
+      "mm": 70.7,
+      "note": ""
+    },
+    {
+      "source": "NASA POWER",
+      "mm": 176.2,
+      "note": ""
+    }
+  ],
+  "ndvi": {
+    "status": "not_green",
+    "before": 0.102,
+    "after": 0.082,
+    "scenes": [
+      {
+        "date": "2026-07-17",
+        "ndvi": 0.068,
+        "when": "before"
+      },
+      {
+        "date": "2026-07-19",
+        "ndvi": 0.122,
+        "when": "before"
+      },
+      {
+        "date": "2026-08-11",
+        "ndvi": 0.122,
+        "when": "before"
+      },
+      {
+        "date": "2026-08-16",
+        "ndvi": 0.095,
+        "when": "before"
+      },
+      {
+        "date": "2026-09-25",
+        "ndvi": 0.082,
+        "when": "after"
+      },
+      {
+        "date": "2026-10-07",
+        "ndvi": 0.065,
+        "when": "after"
+      }
+    ],
+    "note": "Sentinel-2, 4 clear image(s) before planting and 2 after"
+  },
+  "land": {
+    "status": "cropland",
+    "worldCoverClass": 40,
+    "note": ""
+  },
+  "weather": {
+    "from": "2026-06-16",
+    "to": "2026-06-29",
+    "rainfall": 102,
+    "sources": [
+      "Open-Meteo 16.9 mm, 2026-06-16 to 2026-06-29",
+      "NASA POWER 3.4 mm, 2026-06-16 to 2026-06-29"
+    ]
+  }
+}

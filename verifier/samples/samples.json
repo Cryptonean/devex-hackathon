@@ -1,0 +1,12 @@
+{
+  "a77f2adbcda1c4262979ac9bbea76517f973b6ba3a80f6fe9f54aa15bfe84fb5": {
+    "status": "failed",
+    "confidence": 0.95,
+    "note": "The field shows tilled planting ridges and holes with bare soil and virtually no emerged crop seedlings."
+  },
+  "89833428116adf53b6fe133253e65ccb38c327e1c11d251adc8da02dc768c291": {
+    "status": "failed",
+    "confidence": 0.88,
+    "note": "The freshly prepared furrows consist entirely of bare soil with no visible sprouted seedlings."
+  }
+}
