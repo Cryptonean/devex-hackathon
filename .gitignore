@@ -35,3 +35,10 @@ devnet/yaci-cli.history
 # On-chain build output: `just build` writes these
 on-chain/plutus.json
 blueprint/plutus.json
+
+# Verifier and frontend: secrets, data and build output
+verifier/.env.local
+verifier/data/
+verifier/dist/
+frontend/.env.local
+frontend/dist/
