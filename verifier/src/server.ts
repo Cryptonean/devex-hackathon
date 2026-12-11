@@ -17,7 +17,7 @@ import { createProvider, loadEnv } from "devex-hackathon-off-chain/node";
 
 import { type AppDeps, claimResult, createApp, judgeClaim } from "./app.js";
 import { BagPool } from "./phone/bags.js";
-import { createPhoneChain, meshWalletFor } from "./phone/chain.js";
+import { createPhoneChain, meshWalletFor, type RefundWet } from "./phone/chain.js";
 import { mountPhone } from "./phone/routes.js";
 import { committeeClaims, createPhone } from "./phone/service.js";
 import { type PaidRainCover, rainPaidNotifier, startTelegram, TelegramChats } from "./phone/telegram.js";
@@ -46,9 +46,9 @@ import { geohashEncode, weatherReading } from "./weather.js";
 // account 1 the weather keeper (fees), account 2 the Seed-Lot Index anchors
 // (fees). Accounts 1 and 2 are topped up from the deployer's plain coins.
 // Phone access (on when PHONE_SALT is set): account 10 is the demo seed
-// company that registers phone bag batches and issues the phone farmers'
-// rain cover, accounts 1000 and up are the farmers' phone wallets (see
-// phone/wallets.ts).
+// company that registers phone bag batches, issues the phone farmers' rain
+// cover and takes back the cover the keeper finds wet; accounts 1000 and up
+// are the farmers' phone wallets (see phone/wallets.ts).
 
 const CLAIMS_PATH = "data/claims.json";
 const SAMPLES_URL = new URL("../samples/samples.json", import.meta.url);
@@ -271,6 +271,8 @@ const demoArea = geohashEncode(DEMO_FARM);
 type Policy = PaidRainCover & { ref: string; utxo: UTxO };
 /** Telegram notices of the keeper's payouts; set once the Telegram bot runs (phone access, below). */
 let notifyRainPaid: ((paid: Policy[], txHash: string) => Promise<void>) | undefined;
+/** The phone demo company (account 10) takes back the wet rain cover it issued; set with phone access, below. */
+let refundCompanyWet: RefundWet | undefined;
 if (weatherDeployment && weatherRecordOf) {
   const { wallet: keeperWallet, address: keeperAddress } = await feeWallet(KEEPER_ACCOUNT);
   const weather = new WeatherContract({ provider, network: "preprod", wallet: keeperWallet, deployment: weatherDeployment });
@@ -308,6 +310,9 @@ if (weatherDeployment && weatherRecordOf) {
       return built.txHash;
     },
     onPaid: (paid, txHash) => notifyRainPaid?.(paid, txHash),
+    // Only the rain cover the phone demo company issued is taken back (its out
+    // refs are in data/phone-rain-covers.json); any other wet policy is only skipped.
+    refundWet: (policies, readings) => refundCompanyWet?.(policies, readings),
     now: Date.now,
     log,
   });
@@ -331,6 +336,7 @@ if (phoneSalt) {
     contractFor: (w) => new FurrowContract({ provider, network: "preprod", wallet: w, deployment }),
     // Rain cover on each phone activation with a field pin, issued by the demo seed company.
     weatherFor: weatherDeployment && ((w) => new WeatherContract({ provider, network: "preprod", wallet: w, deployment: weatherDeployment })),
+    issuedPath: "data/phone-rain-covers.json",
     tap: phoneTap.tap,
     deployerAddress: await wallet.getChangeAddress(),
     stableUnit,
@@ -338,6 +344,7 @@ if (phoneSalt) {
     waitForTx: (txHash, address) => waitForTx(provider, txHash, address),
     relay,
   });
+  refundCompanyWet = phoneChain.refundWet;
   const bags = new BagPool({ path: "data/phone-bags.json", register: phoneChain.register, now: Date.now, log });
   const telegramToken = (process.env.TELEGRAM_BOT_TOKEN ?? "").trim();
   const telegramChats = telegramToken ? new TelegramChats("data/telegram-chats.json") : undefined;

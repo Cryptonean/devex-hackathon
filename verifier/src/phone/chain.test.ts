@@ -1,8 +1,12 @@
+import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { pubKeyAddress, serializeAddressObj, type UTxO } from "@meshsdk/core";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { BAG_COMPANY_ACCOUNT, type DemoBag } from "./bags.js";
-import { createPhoneChain, DEMO_TERMS, type PhoneContract, type PhoneWeather } from "./chain.js";
+import { createPhoneChain, DEMO_TERMS, MAX_REFUNDS_PER_HOUR, type PhoneContract, type PhoneWeather } from "./chain.js";
 import { MaybeSentError, PhoneError } from "./menu.js";
 
 const NOW = 1_800_000_000_000;
@@ -14,12 +18,20 @@ const BAG: DemoBag = { code: "12345678", batchName: "5f".repeat(16), index: 2, b
 
 const utxo = (amount: { unit: string; quantity: string }[]): UTxO =>
   ({ input: { txHash: "00".repeat(32), outputIndex: 0 }, output: { address: "", amount } }) as UTxO;
+/** A policy UTxO at the weather script, by out ref. */
+const at = (txHash: string, outputIndex: number): UTxO => ({ input: { txHash, outputIndex }, output: { address: "", amount: [] } }) as UTxO;
+/** The rain cover tx: its policy is output 0, its change output 1. */
+const ISSUED = "d4".repeat(32);
 
 function built(txHash: string) {
   return { txHash, signedTx: `84${txHash}`, sign: vi.fn(async () => undefined), submit: vi.fn(async () => txHash) };
 }
 
-function setup(funds: Record<string, UTxO[]> = {}, o: { weather?: boolean } = { weather: true }) {
+const dir = mkdtempSync(join(tmpdir(), "phone-chain-"));
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+let files = 0;
+
+function setup(funds: Record<string, UTxO[]> = {}, o: { weather?: boolean; issuedPath?: string } = {}) {
   const contracts = new Map<number, PhoneContract>();
   const contractFor = vi.fn((wallet: { account: number }) => {
     const c = {
@@ -42,21 +54,30 @@ function setup(funds: Record<string, UTxO[]> = {}, o: { weather?: boolean } = { 
   const tap = vi.fn(async () => ({ txHash: "fa".repeat(32), cbor: "84" }));
   const wait = vi.fn(async () => undefined);
   const relay = vi.fn(async () => undefined);
-  const issue = vi.fn(async () => built("d4".repeat(32)));
-  const weatherFor = vi.fn((wallet: { account: number }) => ({ account: wallet.account, issue }) as unknown as PhoneWeather);
+  const issue = vi.fn(async () => ({
+    ...built(ISSUED),
+    outputs: [
+      { txHash: ISSUED, outputIndex: 0, label: "policy0" },
+      { txHash: ISSUED, outputIndex: 1, change: true },
+    ],
+  }));
+  const refund = vi.fn(async () => built("e5".repeat(32)));
+  const weatherFor = vi.fn((wallet: { account: number }) => ({ account: wallet.account, issue, refund }) as unknown as PhoneWeather);
+  const now = vi.fn(() => NOW);
   const phoneChain = createPhoneChain({
     relay,
     provider,
     walletFor: async (account) => ({ account, getChangeAddress: async () => addrOf(account) }),
     contractFor,
-    weatherFor: o.weather ? weatherFor : undefined,
+    weatherFor: o.weather === false ? undefined : weatherFor,
+    issuedPath: o.issuedPath ?? join(dir, `issued-${files++}.json`),
     tap,
     deployerAddress: DEPLOYER,
     stableUnit: STABLE,
-    now: () => NOW,
+    now,
     waitForTx: wait,
   });
-  return { ...phoneChain, contracts, provider, tap, wait, relay, issue, weatherFor };
+  return { ...phoneChain, contracts, provider, tap, wait, relay, issue, refund, weatherFor, now };
 }
 
 const RAIN = { area: "s8p3b", windowStart: NOW, windowEnd: NOW + 120_000, threshold: 200, payout: 5_000_000n };
@@ -186,6 +207,69 @@ describe("createPhoneChain", () => {
 
   it("has no rain cover without the weather contract", () => {
     expect(setup({}, { weather: false }).chain.rainCover).toBeUndefined();
+    expect(setup({}, { weather: false }).refundWet).toBeUndefined();
+  });
+
+  it("takes back only the rain cover it issued itself, from the company, and relays it", async () => {
+    const { chain, refundWet, refund, weatherFor, relay, tap, wait } = setup({ [addrOf(BAG_COMPANY_ACCOUNT)]: RICH });
+    const wet = [{ member: 0, rainfall: 300, signature: "00" }, { member: 2, rainfall: 250, signature: "00" }];
+    // Anyone can put a funded policy naming the demo company at the script.
+    const fake = { utxo: at("99".repeat(32), 0), company: keyHash(BAG_COMPANY_ACCOUNT) };
+    expect(await refundWet!([fake], wet)).toBeUndefined();
+    // Nothing went into the demo company's queue.
+    expect(weatherFor).not.toHaveBeenCalled();
+    expect(wait).not.toHaveBeenCalled();
+    await chain.rainCover!(1000, RAIN);
+    // The rain cover tx's change is not a policy.
+    expect(await refundWet!([{ utxo: at(ISSUED, 1) }], wet)).toBeUndefined();
+    const ours = { utxo: at(ISSUED, 0), company: keyHash(BAG_COMPANY_ACCOUNT) };
+    expect(await refundWet!([fake, ours], wet)).toBe("e5".repeat(32));
+    expect(weatherFor).toHaveBeenCalledWith(expect.objectContaining({ account: BAG_COMPANY_ACCOUNT }));
+    expect(refund).toHaveBeenCalledTimes(1);
+    expect(refund).toHaveBeenCalledWith([ours.utxo], wet);
+    expect(relay).toHaveBeenCalledWith(expect.objectContaining({ txHash: "e5".repeat(32) }));
+    expect(tap).not.toHaveBeenCalled();
+  });
+
+  it("keeps the rain cover it issued in a file only the server's user can read, across restarts", async () => {
+    const issuedPath = join(dir, "kept.json");
+    await setup({ [addrOf(BAG_COMPANY_ACCOUNT)]: RICH }, { issuedPath }).chain.rainCover!(1000, RAIN);
+    expect(statSync(issuedPath).mode & 0o777).toBe(0o600);
+    const { refundWet, refund } = setup({ [addrOf(BAG_COMPANY_ACCOUNT)]: RICH }, { issuedPath });
+    expect(await refundWet!([{ utxo: at(ISSUED, 0) }], [])).toBe("e5".repeat(32));
+    expect(refund).toHaveBeenCalledWith([at(ISSUED, 0)], []);
+  });
+
+  it("sends at most MAX_REFUNDS_PER_HOUR refunds an hour", async () => {
+    const { chain, refundWet, refund, now } = setup({ [addrOf(BAG_COMPANY_ACCOUNT)]: RICH });
+    await chain.rainCover!(1000, RAIN);
+    const ours = [{ utxo: at(ISSUED, 0) }];
+    for (let i = 0; i < MAX_REFUNDS_PER_HOUR; i++) await refundWet!(ours, []);
+    await expect(refundWet!(ours, [])).rejects.toThrow(/hourly refund limit/);
+    expect(refund).toHaveBeenCalledTimes(MAX_REFUNDS_PER_HOUR);
+    now.mockReturnValue(NOW + 3_600_000);
+    expect(await refundWet!(ours, [])).toBe("e5".repeat(32));
+  });
+
+  it("queues a refund behind the demo company's last tx", async () => {
+    const { chain, refundWet, refund, wait } = setup({ [addrOf(BAG_COMPANY_ACCOUNT)]: RICH });
+    let landed!: () => void;
+    wait.mockImplementationOnce(() => new Promise<undefined>((r) => (landed = () => r(undefined))));
+    await chain.rainCover!(1000, RAIN);
+    const refunding = refundWet!([{ utxo: at(ISSUED, 0) }], []);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(refund).not.toHaveBeenCalled();
+    landed();
+    expect(await refunding).toBe("e5".repeat(32));
+    // The next company tx waits for the refund to land.
+    await vi.waitFor(() => expect(wait).toHaveBeenLastCalledWith("e5".repeat(32), addrOf(BAG_COMPANY_ACCOUNT)));
+  });
+
+  it("gives the node's own error when a refund's submit fails", async () => {
+    const { chain, refundWet, refund } = setup({ [addrOf(BAG_COMPANY_ACCOUNT)]: RICH });
+    await chain.rainCover!(1000, RAIN);
+    refund.mockResolvedValueOnce({ ...built("e5".repeat(32)), submit: vi.fn(async () => Promise.reject(new Error("504"))) });
+    await expect(refundWet!([{ utxo: at(ISSUED, 0) }], [])).rejects.toThrow(/^504$/);
   });
 
   it("does not tap when the demo company has enough", async () => {

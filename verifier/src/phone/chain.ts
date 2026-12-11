@@ -6,11 +6,12 @@ import {
   MeshWallet,
   type UTxO,
 } from "@meshsdk/core";
-import type { BatchTerms, CodeTree, FurrowContract, WeatherContract } from "devex-hackathon-off-chain";
+import type { BatchTerms, CodeTree, FurrowContract, Reading, WeatherContract } from "devex-hackathon-off-chain";
 
 import type { SignedTx } from "../broadcast.js";
 import type { TapResult, TapTargets } from "../tap.js";
 import { BAG_COMPANY_ACCOUNT, type RegisterBatch } from "./bags.js";
+import { JsonFile } from "./jsonfile.js";
 import { MaybeSentError, PhoneError } from "./menu.js";
 import type { PhoneChain } from "./service.js";
 
@@ -19,13 +20,30 @@ import type { PhoneChain } from "./service.js";
 // account of the verifier's mnemonic (see wallets.ts for the account ranges).
 // Funding goes through the tap's kits: a phone wallet's kit pays its company
 // half to the demo seed company, which registers the demo batches and issues
-// the farmers' rain cover from it. The company's txs run one at a time, each
-// after the last one is on chain, so two never spend the same coin.
+// the farmers' rain cover from it, and takes that cover back when the weather
+// keeper finds it wet. The company's txs run one at a time, each after the
+// last one is on chain, so two never spend the same coin.
+//
+// Only the policies this service issued are taken back: anyone can put a
+// funded policy naming the demo company at the script, and each refund holds
+// the company's queue for up to a tx's confirmation. Their out refs are kept
+// in a file (issuedPath), and refunds are capped per hour.
 
 /** What the phone service needs of Furrow. */
 export type PhoneContract = Pick<FurrowContract, "activate" | "coversOf" | "findBatch" | "registerBatch" | "pay">;
 /** What the phone service needs of the weather cover. */
-export type PhoneWeather = Pick<WeatherContract, "issue">;
+export type PhoneWeather = Pick<WeatherContract, "issue" | "refund">;
+/**
+ * Take back the rain cover this service issued among `policies`, with wet
+ * `readings` (each at or above every threshold, member order); resolves to
+ * the tx hash, or undefined when it issued none of them. Rejects past
+ * MAX_REFUNDS_PER_HOUR.
+ */
+export type RefundWet = (policies: { utxo: UTxO }[], readings: Reading[]) => Promise<string | undefined>;
+
+/** Refunds the demo company sends per hour, at most. */
+export const MAX_REFUNDS_PER_HOUR = 20;
+const HOUR_MS = 3_600_000;
 
 type Wallet = { getChangeAddress(): Promise<string> };
 
@@ -52,6 +70,8 @@ export type PhoneChainDeps<W extends Wallet> = {
   contractFor: (wallet: W) => PhoneContract;
   /** The weather cover with `wallet` as its company. Absent: no rain cover. */
   weatherFor?: (wallet: W) => PhoneWeather;
+  /** Where the out refs of the rain cover policies it issued are kept (data/phone-rain-covers.json). */
+  issuedPath: string;
   /** The tap: one kit, half to `company`, half to `farmer`; resolves once submitted. */
   tap: (to: TapTargets) => Promise<TapResult>;
   /** Where a kit's farmer half goes when only the demo company needs funds. */
@@ -66,7 +86,7 @@ export type PhoneChainDeps<W extends Wallet> = {
 
 export function createPhoneChain<W extends Wallet>(
   d: PhoneChainDeps<W>,
-): { chain: PhoneChain; fund: (account: number) => Promise<string>; register: RegisterBatch } {
+): { chain: PhoneChain; fund: (account: number) => Promise<string>; register: RegisterBatch; refundWet?: RefundWet } {
   const contracts = new Map<number, PhoneContract>();
   const contractOf = async (account: number) => {
     let contract = contracts.get(account);
@@ -78,6 +98,11 @@ export function createPhoneChain<W extends Wallet>(
   };
   const { weatherFor } = d;
   let companyWeather: PhoneWeather | undefined;
+  // ponytail: grows by one ref per rain cover and is never pruned; drop refs no longer at the script if it gets large.
+  const issuedFile = new JsonFile<string[]>(d.issuedPath);
+  let issued: ReadonlySet<string> = new Set(issuedFile.read([]));
+  /** When each refund of the last hour was sent. */
+  let refunds: readonly number[] = [];
   /** The demo company's txs, one after the other (see asCompany). */
   let companyTail: Promise<unknown> = Promise.resolve();
   const addressOf = async (account: number) => (await d.walletFor(account)).getChangeAddress();
@@ -141,16 +166,44 @@ export function createPhoneChain<W extends Wallet>(
       weatherFor &&
       (async (account, terms) => {
         const farmer = await keyHash(account);
-        return asCompany(
-          async () => {
-            await fundCompany(terms.payout);
-            companyWeather ??= weatherFor(await d.walletFor(BAG_COMPANY_ACCOUNT));
-            return submit(await companyWeather.issue([{ ...terms, farmer }]));
-          },
-          async (txHash) => d.waitForTx(txHash, await addressOf(BAG_COMPANY_ACCOUNT)),
-        );
+        return asWeatherCompany(weatherFor, async (weather) => {
+          await fundCompany(terms.payout);
+          const built = await weather.issue([{ ...terms, farmer }]);
+          // Kept before the submit, so a tx that lands after a failed submit is still taken back when wet.
+          const refs = built.outputs.filter((o) => o.label?.startsWith("policy")).map((o) => `${o.txHash}#${o.outputIndex}`);
+          const next = new Set([...issued, ...refs]);
+          issuedFile.write([...next]);
+          issued = next;
+          return built;
+        });
       }),
   };
+
+  const refundWet: RefundWet | undefined =
+    weatherFor &&
+    (async (policies, readings) => {
+      const own = policies.map((p) => p.utxo).filter((u) => issued.has(`${u.input.txHash}#${u.input.outputIndex}`));
+      if (own.length === 0) return undefined;
+      const now = d.now();
+      refunds = refunds.filter((t) => t > now - HOUR_MS);
+      if (refunds.length >= MAX_REFUNDS_PER_HOUR) throw new Error("hourly refund limit reached");
+      refunds = [...refunds, now];
+      // The keeper logs the failure: the node's words, not the phone menu's.
+      return asWeatherCompany(weatherFor, (weather) => weather.refund(own, readings)).catch((e: unknown) => {
+        throw e instanceof MaybeSentError ? e.cause : e;
+      });
+    });
+
+  /** A weather tx from the demo company, in its queue: the next company tx waits until this one is on chain. */
+  function asWeatherCompany(weatherFor: (wallet: W) => PhoneWeather, build: (weather: PhoneWeather) => Promise<BuiltTx>): Promise<string> {
+    return asCompany(
+      async () => {
+        companyWeather ??= weatherFor(await d.walletFor(BAG_COMPANY_ACCOUNT));
+        return submit(await build(companyWeather));
+      },
+      async (txHash) => d.waitForTx(txHash, await addressOf(BAG_COMPANY_ACCOUNT)),
+    );
+  }
 
   async function fund(account: number): Promise<string> {
     const to = { company: await addressOf(BAG_COMPANY_ACCOUNT), farmer: await addressOf(account) };
@@ -200,7 +253,7 @@ export function createPhoneChain<W extends Wallet>(
       return { batchName, sellBy: terms.sellBy };
     });
 
-  return { chain, fund, register };
+  return { chain, fund, register, refundWet };
 }
 
 /** Account `account` of `words` as a MeshWallet on preprod, made once and kept. */
