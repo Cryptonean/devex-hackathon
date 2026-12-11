@@ -128,6 +128,7 @@ form.set("farmerAddress", farmer.address);
 form.set("photo", new Blob([photo], { type: photoPath ? "image/jpeg" : "image/png" }), "field.jpg");
 const claim = await post("/api/claims", form);
 step(`verifier: ${String(claim.decision)} — ${(claim.reasons as string[]).join(" | ")}`);
+step(`committee: ${(claim.votes as unknown[]).length} of 3 members signed`);
 if (claim.decision !== "approved") throw new Error("The claim went to manual review");
 
 const pay = await farmer.contract.pay({
@@ -135,7 +136,7 @@ const pay = await farmer.contract.pay({
   index: 0,
   evidence: String(claim.evidence),
   validUntil: Number(claim.validUntil),
-  verdict: String(claim.verdict),
+  votes: claim.votes as { member: number; signature: string }[],
   farmerAddress: farmer.address,
 });
 await send("pay claim on bag 0", pay, farmer.address);
