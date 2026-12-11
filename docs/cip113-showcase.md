@@ -1,8 +1,8 @@
-# CIP-113 showcase: wiring notes
+# CIP-113 showcase
 
-For the main session. Four new components show that a Seedproof cover is a
-CIP-113 programmable token. They are not wired in yet. No existing file was
-changed.
+Four components in the app show that a Seedproof cover is a CIP-113
+programmable token. This note lists where they are in the app, and the text
+and facts used to present them.
 
 ## Files
 
@@ -16,77 +16,54 @@ changed.
 | `frontend/src/lib/cip113Proof.ts` | The transfer parts (mirroring `furrow.integration.test.ts`), `tryMoveCover`, error reading, address parsing, the lender sentence, a read-only wallet stand-in. |
 | `frontend/src/lib/cip113Proof.test.ts` | Unit tests, no network. |
 
-## Where each goes
+## Where each one is in the app
 
 All paths are under `frontend/src/`.
 
-### 1. `CoverCertificate` in each cover card (Farmer screen, step 2)
+### 1. `CoverCertificate` in each cover card (Farmer tab, step 2)
 
-`components/CoverCard.tsx`:
-
-```tsx
-import { CoverCertificate } from "./cip113/CoverCertificate";
-```
-
-Insert right after the closing `</dl>` of `<dl className="cover__facts">` and
-before `{!pastWindow && (`:
+In `components/CoverCard.tsx`, after the cover's facts:
 
 ```tsx
 <CoverCertificate farmer={farmer} batchName={cover.batchName} index={cover.index} />
 ```
 
-It includes `TryTransfer`. Pass `tryTransfer={false}` to hide the button.
-It fetches the cover once more on mount (one `addresses/.../utxos` call). It
-does not refetch when the card's `onChanged` runs; after Pay or Expire the card
-is removed anyway.
+It includes `TryTransfer` (`tryTransfer={false}` hides the button). It fetches
+the cover once more on mount (one `addresses/.../utxos` call). It does not
+refetch when the card's `onChanged` runs; after Pay or Expire the card is
+removed anyway.
 
-### 2. `RegistryView` under the covers (Farmer screen, step 2)
+### 2. `RegistryView` under the covers (Farmer tab, step 2)
 
-`screens/Farmer.tsx`:
-
-```tsx
-import { RegistryView } from "../components/cip113/RegistryView";
-```
-
-Inside `<Step n={2} …>`, right after the closing `</div>` of
-`<div className="covers">`:
+In `screens/Farmer.tsx`, shown once the farmer has a cover:
 
 ```tsx
 {list.length > 0 && <RegistryView />}
 ```
 
-It also works on its own (no props), so it can go on the Start screen next to
-the deployment card instead.
+It takes no props, so it also works on its own.
 
-### 3. `VerifyCover` on the Start screen
+### 3. `VerifyCover` on the Start tab
 
-`screens/Start.tsx`:
-
-```tsx
-import { VerifyCover } from "../components/cip113/VerifyCover";
-```
-
-Insert after the closing `</ol>` of `<ol className="journey" …>`, before the
-last `</div>`:
+In `screens/Start.tsx`, pre-filled with the demo farmer's address when there
+is one:
 
 ```tsx
-<VerifyCover />
+<VerifyCover initial={wallets.farmer?.address} />
 ```
 
-Optional pre-fill with the demo farmer, where the farmer wallet is in scope:
-`<VerifyCover initial={wallets.farmer?.address} />`. A farmer's ordinary
-address works: the lender check reads its payment key.
+A farmer's ordinary address works: the lender check reads its payment key.
 
-### 4. `TryTransfer` alone (optional)
+### 4. `TryTransfer`
 
-If the certificate is too big for the card, use the button alone in
-`CoverCard.tsx`. It needs the cover UTxO and the contract:
+It runs inside the certificate. It can also be used alone, with the cover UTxO
+and the contract:
 
 ```tsx
 <TryTransfer farmer={farmer} contract={contract} cover={utxo} />
 ```
 
-The certificate is the simpler route, since it fetches both.
+The one-click demo runs the same check as its "Try to move the cover" step.
 
 ### Note on the farmer's ADA
 
@@ -129,10 +106,9 @@ Shorter, 2 sentences, for the top table or the pitch:
   (stablecoins, securities, freeze and seize). We use it for something
   different: a non-transferable insurance certificate. We deploy the
   CIP-113 core ourselves (the build ContractsLibrary v0.2.0 tests against),
-  live on preprod today. Do not call our deployed core "audited": the README
-  says it is pre-release and not audited.
+  deployed on preprod. Our deployed core is pre-release and not audited.
 - **Tested both ways.** The devnet test runs the whole lifecycle including a
-  refused transfer; the app builds the same transfer against live preprod and
+  refused transfer; the app builds the same transfer against preprod and
   shows the refusal.
 
 ## Demo script line
@@ -152,11 +128,13 @@ Shorter, 2 sentences, for the top table or the pitch:
   which runs the delegate for the action (transfer, third party, unfracking).
   The delegate looks up the token in the **registry** (a sorted on-chain
   list keyed by policy id) and requires the token's own transfer logic to run.
-- Seedproof's registry node on preprod (read live): key
-  `d9c83afd…af81e` (cover policy); minting, transfer and third-party logic all
-  `41b722d3…31b6` (Seedproof); unfracking off; no global state.
+- Seedproof's registry node on preprod (current deployment): key
+  `affb40a1…c84e` (cover policy); minting, transfer and third-party logic all
+  `f762c832…48b5` (Seedproof); unfracking off; no global state. In the first
+  deployment (`off-chain/deployments/preprod-v1.json`) the key was
+  `d9c83afd…af81e` and the logic `41b722d3…31b6`.
 
-### Others using CIP-113 (do not claim "the only one")
+### Others using CIP-113
 
 - The Cardano Foundation's reference implementation
   (`cardano-foundation/cip113-programmable-tokens`); it reports professional
@@ -169,18 +147,20 @@ Shorter, 2 sentences, for the top table or the pitch:
   (July 2026). News sites report a mainnet launch of the implementation; we did
   not confirm the date.
 
-So: say "one of the first apps to use CIP-113 outside regulated finance" or
-"one of the first non-transferable uses of CIP-113". Do not say "the first" or
-"the only".
+So Seedproof is one of the first apps to use CIP-113 outside regulated
+finance, and one of the first non-transferable uses of CIP-113. It is not the
+first or the only CIP-113 app.
 
 Sources: [CIP-0113](https://github.com/cardano-foundation/CIPs/tree/master/CIP-0113),
 [cip113-programmable-tokens](https://github.com/cardano-foundation/cip113-programmable-tokens),
 [Cardano developer portal: programmable tokens](https://developers.cardano.org/docs/developers/curriculum/native-tokens/programmable-tokens/).
 
-## How the refusal was checked on preprod
+## How the refusal was checked on preprod (first deployment)
 
-On 11 Dec, `tryMoveCover` was run in Node against preprod through the dev
-server's chain proxy, on the one active cover there (policy `d9c83afd…`,
+On 11 Dec, on the first deployment (single verifier key, archived in
+`off-chain/deployments/preprod-v1.json`), `tryMoveCover` was run in Node
+against preprod through the dev server's chain proxy, on the one active cover
+there (policy `d9c83afd…`,
 asset `211913ed…6aaa`, holder
 `addr_test1zqs74e8f3gjtkm4cym3lxwpscda86zgteguxzzlkhrl8wng4uwr9klkzqyt8pzqh37ye3xhq4hx70s0turtqh79rumfqf3lxvj`).
 The deployer's address paid (read only; nothing was signed). Result:
@@ -188,15 +168,17 @@ The deployer's address paid (read only; nothing was signed). Result:
 ```
 refused
 withdrawal: script evaluation failed: Reward[1] failed: Error evaluated
-script: 41b722d3bbc581ddd5ea2462cc8cabcb5eb2664c1b6788f36ce231b6   (Seedproof)
+script: 41b722d3bbc581ddd5ea2462cc8cabcb5eb2664c1b6788f36ce231b6   (Seedproof, first deployment)
 ```
 
 The evaluator stops at the first failing script, so this shows that Seedproof
 refused; it does not show on its own that the core scripts before it passed.
 The Seedproof script is compiled without traces, so there is no custom error
-text, only the script hash.
+text, only the script hash. On the current deployment the app shows the
+refusal as coming from Seedproof only when the failing script is the current
+Seedproof hash, `f762c832…48b5`.
 
-## Edits needed elsewhere (optional)
+## Possible clean-up
 
 - `off-chain/src/index.ts` could re-export `baseSpendRedeemer`, `transferAct`,
   `transferRedeemer` and `withdrawalIndexOf` from `@contracts-library/meshjs`
