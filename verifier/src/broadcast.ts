@@ -39,7 +39,10 @@ export function createRelay(d: RelayDeps): (tx: SignedTx) => Promise<void> {
       const init = { method: "POST", headers: { "Content-Type": "application/cbor" }, body: Buffer.from(cbor, "hex") };
       const res = await fetchWithin(d.fetch, KOIOS_SUBMIT_URL, init, KOIOS_TIMEOUT_MS);
       if (res.ok) return;
-      const reason = brief(await res.text().catch(() => ""));
+      const raw = await res.text().catch(() => "");
+      // The node already has every input spent: the first send landed. Nothing to say.
+      if (/All inputs are spent/i.test(raw)) return;
+      const reason = brief(raw);
       d.log(`Koios did not take tx ${txHash} (status ${res.status}${reason ? `: ${reason}` : ""})`);
     } catch (e) {
       d.log(`Koios could not be reached for tx ${txHash} (${brief(messageOf(e))})`);

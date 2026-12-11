@@ -47,6 +47,13 @@ describe("createRelay", () => {
     for (const log of [a.log, b.log]) expect(logged(log)).not.toContain(CBOR.slice(6, 60));
   });
 
+  it("stays quiet when Koios says the inputs are spent: the first send already landed", async () => {
+    const spent = vi.fn(async () => new Response('{"error":["ConwayMempoolFailure \\"All inputs are spent. Transaction has probably already been included\\""]}', { status: 400 }));
+    const a = relayWith({ fetch: spent as unknown as typeof fetch });
+    await a.relay({ txHash: HASH, signedTx: CBOR });
+    expect(logged(a.log)).toBe("");
+  });
+
   it("sends the same tx again to both when it is not seen in time", async () => {
     const waitForTx = vi.fn().mockRejectedValueOnce(new Error("not confirmed in time")).mockResolvedValueOnce(undefined);
     const { relay, d, log } = relayWith({ waitForTx });
