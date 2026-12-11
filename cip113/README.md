@@ -1,5 +1,7 @@
 # CIP-113 covers
 
+Furrow is the code name of the Seedproof contract.
+
 Furrow's cover is a CIP-113 programmable token. After activation it sits in
 the farmer's own CIP-113 wallet, not at the Furrow script. It cannot be moved.
 Only Activate can create it, and only Pay or Expire can destroy it. The batch

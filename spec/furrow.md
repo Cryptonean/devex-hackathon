@@ -1,6 +1,6 @@
-# Furrow: crop cover that comes with the seed bag (working name)
+# Seedproof: crop cover that comes with the seed bag
 
-Status (11 Dec 2026): the whole on-chain protocol is built and tested: registration with fee, activation, claims with split payout, cover expiry and batch closing. Everything off-chain is not built yet.
+In the code the contract is called `furrow`, the working name, and this spec uses that name for it.
 
 ## Problem
 Smallholders lose a season to fake or failed seed and to weather, and get nothing, or get paid late with no explanation.

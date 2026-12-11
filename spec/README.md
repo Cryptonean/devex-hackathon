@@ -21,4 +21,4 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Documents
 
-- [`furrow.md`](furrow.md): Furrow, crop cover that comes with the seed bag.
+- [`furrow.md`](furrow.md): Seedproof (code name `furrow`), crop cover that comes with the seed bag.
