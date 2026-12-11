@@ -38,6 +38,11 @@ The same rule as claim votes (`on-chain/lib/furrow/committee.ak`, see `spec/furr
 - `payout(policyUtxos, readings)`: same area and window; readings in any order (sorted by member before building), checked against the committee rule and the thresholds first; each farmer gets the whole policy UTxO, tagged with its reference.
 - `refund(policyUtxos, readings?)`: with wet readings from a quorum, or without readings after the timeout.
 
+## Phone farmers
+- A bag activated through the phone menu or Telegram with a field pin gets one policy from the demo seed company (verifier account 10): 5 tUSD, threshold 200 tenths (20 mm), area = geohash-5 of the pin. Window: 2 minutes on the demo farm (answered with the recorded dry spell), 14 days on a real pin; no pin, no policy. A failed issue never fails the activation.
+- After the keeper pays, the verifier sends each paid farmer who uses Telegram one message with the amount, the threshold and the payout tx. It keeps farmer key hash → chat id for Telegram users only (`data/telegram-chats.json`).
+- The keeper pays to the farmer key's address without a stake part, as for every policy.
+
 ## Known limits
 - The committee (the verifier service and its rainfall sources) is trusted. Any `quorum` (2) leaked keys can pay every open policy or refund every one; one leaked key alone cannot. The Settings admin replaces keys with a delayed change. In this deployment all three keys come from one seed held by one verifier service, so that service is still a single point of trust.
 - With 3 members and quorum 2, only one side can gather two members, unless a member signs two different figures. If only two members can read and they disagree, neither payout nor refund is possible until a third reading or the timeout.

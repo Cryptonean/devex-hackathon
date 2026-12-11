@@ -164,6 +164,8 @@ Many smallholders have a basic phone, not a smartphone with a crypto wallet. See
 3. **The Africa's Talking USSD callback** (`/api/phone/at`). It is free in their sandbox simulator and needs the hosted verifier's URL.
 
 - **Phone wallets** are custodial demo wallets that the service holds for the farmer, the way mobile money holds funds. Phone numbers are stored only as salted hashes.
+- **Rain cover by phone.** A bag activated by phone or Telegram with a field location also gets rain cover from the demo seed company: 5 tUSD if under 20 mm of rain falls in the field's area. On the demo farm the window is 2 minutes and uses the recorded past dry spell, so the keeper pays it about 3–4 minutes after activation; on a real field the window is 14 days.
+- **Payout message.** When the keeper pays a Telegram farmer's rain cover, the bot messages them: "Rain cover paid: 5 tUSD sent to your Seedproof wallet automatically, because rain in your area was under 20 mm. Tx …". Phone-menu farmers see it in the activation reply and their wallet: USSD has no free way to send a message later.
 - **What is simulated.** Cash-out to mobile money is simulated. A phone claim at the demo farm uses the stored 2026 season data. No paid SMS or WhatsApp is used.
 
 ## The business
