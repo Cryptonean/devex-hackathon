@@ -1,3 +1,5 @@
+import type { VestingDatum } from "@contracts-library/meshjs";
+
 import { assertHex } from "./codes.js";
 import {
   type Data,
@@ -145,7 +147,13 @@ export const closeBatchRedeemer = (): Data => mConStr2([]);
 
 // ---- decoding datums read from the chain
 
-export type Json = { constructor?: number | bigint; fields?: Json[]; bytes?: string; int?: number | bigint };
+export type Json = {
+  constructor?: number | bigint;
+  fields?: Json[];
+  list?: Json[];
+  bytes?: string;
+  int?: number | bigint;
+};
 
 const constr = (j: Json | undefined, index: number, size: number): Json[] => {
   if (Number(j?.constructor) !== index || j?.fields?.length !== size) {
@@ -215,6 +223,25 @@ const decodeCredential = (j: Json): { kind: "key" | "script"; hash: string } => 
   if (kind !== 0 && kind !== 1) throw new Error("Unexpected datum shape");
   return { kind: kind === 0 ? "key" : "script", hash: bytes(constr(j, kind, 1)[0]) };
 };
+
+/** Decode a contracts-library vesting datum (CBOR hex), as `lockParts` writes it. */
+export function decodeVestingDatum(cbor: string): VestingDatum {
+  return labelled("vesting", () => {
+    const f = constr(deserializeDatum<Json>(cbor), 0, 6);
+    if (!Array.isArray(f[2]!.list)) throw new Error("Expected a list of vested assets");
+    return {
+      beneficiary: decodeCredential(f[0]!),
+      locker: decodeCredential(f[1]!),
+      vesting: f[2]!.list.map((a) => {
+        const [policyId, assetName, total] = constr(a, 0, 3);
+        return { policyId: bytes(policyId!), assetName: bytes(assetName!), total: int(total!) };
+      }),
+      startTime: Number(int(f[3]!)),
+      endTime: Number(int(f[4]!)),
+      recoveryTime: Number(int(f[5]!)),
+    };
+  });
+}
 
 /** Decode a Plutus address (JSON). Pointer stake addresses are not supported. */
 export function decodeAddress(j: Json): PlutusAddress {
