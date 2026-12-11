@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { RateLimit } from "./ratelimit.js";
+import { ipNetwork, RateLimit } from "./ratelimit.js";
+
+describe("ipNetwork", () => {
+  it("keys IPv6 by its /64 and IPv4 by its address", () => {
+    expect(ipNetwork("2001:db8:1:2:aaaa::1")).toBe("2001:db8:1:2::/64");
+    expect(ipNetwork("2001:db8:1:2:bbbb:cccc:dddd:eeee")).toBe("2001:db8:1:2::/64");
+    expect(ipNetwork("2001:DB8:0001:0002::")).toBe("2001:db8:1:2::/64");
+    expect(ipNetwork("2001:db8::1")).toBe("2001:db8:0:0::/64");
+    expect(ipNetwork("2001:db8:1:3::1")).toBe("2001:db8:1:3::/64");
+    expect(ipNetwork("::1")).toBe("0:0:0:0::/64");
+    expect(ipNetwork("1.2.3.4")).toBe("1.2.3.4");
+    expect(ipNetwork("::ffff:1.2.3.4")).toBe("1.2.3.4");
+    expect(ipNetwork("unknown")).toBe("unknown");
+  });
+});
 
 describe("per-visitor rate limit", () => {
   it("allows up to the limit in the window, then refuses, then allows again", () => {

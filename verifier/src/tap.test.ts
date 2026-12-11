@@ -6,6 +6,8 @@ import {
   KIT_LOVELACE,
   KIT_TARGET,
   KitPool,
+  OWN_RESERVE,
+  ownTap,
   queueLength,
   RESERVATION_MS,
   refillPlan,
@@ -195,11 +197,67 @@ describe("createTapper", () => {
     expect(parts).toHaveLength(KIT_TARGET - 1);
     expect(opts.payer.utxos.map(refOf)).not.toContain(refOf(kit(1)));
   });
+  it("relays each tap and refill tx it submitted to a second node", async () => {
+    const funds = utxo(50, 100n * KIT_LOVELACE, 100n * TAP_STABLE);
+    const { build, provider } = fakes([kit(1), funds]);
+    provider.fetchUTxOs.mockResolvedValue([{}] as never);
+    const relay = vi.fn(async () => undefined);
+    const tapper = createTapper({ builder: { build } as never, signer: {} as never, provider: provider as never, address: DEPLOYER, pool: new KitPool(STABLE), now: () => 0, relay });
+    const refill = await tapper.refill();
+    const { txHash } = await tapper.tap({ company: addr(1), farmer: addr(2) });
+    expect(relay.mock.calls.map((c) => (c as unknown as [{ txHash: string; signedTx: string }])[0])).toEqual([
+      expect.objectContaining({ txHash: refill, signedTx: "84a4" }),
+      expect.objectContaining({ txHash, signedTx: "84a4" }),
+    ]);
+  });
+
+  it("counts the free kits no tap holds", async () => {
+    const kits = Array.from({ length: 8 }, (_, i) => kit(i + 1));
+    const { build, provider } = fakes([...kits, utxo(50, 100_000_000n)]);
+    const tapper = createTapper({ builder: { build } as never, signer: {} as never, provider: provider as never, address: DEPLOYER, pool: new KitPool(STABLE), now: () => 0 });
+    expect(await tapper.freeKits()).toBe(8);
+    await tapper.tap({ company: addr(1), farmer: addr(2) });
+    expect(await tapper.freeKits()).toBe(7);
+  });
+
   it("gives the slot back when a tap fails, so retries do not use up the hour", () => {
     const limiter = new TapLimiter({ perIpPerHour: 1, perDay: 300 });
     limiter.record("1.2.3.4", ["addr_a", "addr_b"], 1_000);
     expect(limiter.check("1.2.3.4", ["addr_c", "addr_d"], 2_000)).not.toBeNull();
     limiter.release(["addr_a", "addr_b"], "1.2.3.4", 1_000);
     expect(limiter.check("1.2.3.4", ["addr_a", "addr_b"], 2_000)).toBeNull();
+  });
+});
+
+describe("ownTap", () => {
+  const to = { company: addr(1), farmer: addr(2) };
+
+  it("counts the verifier's own fundings in the demo tap's daily budget", async () => {
+    const limiter = new TapLimiter({ perIpPerHour: 5, perDay: 2 });
+    const tap = vi.fn().mockRejectedValueOnce(new Error("node down")).mockResolvedValue({ txHash: "ab".repeat(32), cbor: "84" });
+    const own = ownTap({ tap, freeKits: async () => 20 }, limiter, () => 1_000);
+    await expect(own.tap(to)).rejects.toThrow("node down");
+    expect(limiter.leftToday(1_000)).toBe(2); // a failed tap gives its slot back
+    expect(await own.canTap()).toBe(true);
+    await own.tap(to);
+    await own.tap(to);
+    // The judges' tap sees the phone fundings in today's budget.
+    expect(limiter.check("9.9.9.9", [addr(3), addr(4)], 1_000)).toMatch(/today/);
+    expect(await own.canTap()).toBe(false);
+    await expect(own.tap(to)).rejects.toThrow(/today/);
+    expect(tap).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps the last kits for the demo tap", async () => {
+    const limiter = new TapLimiter({ perIpPerHour: 5, perDay: 300 });
+    const tap = vi.fn(async () => ({ txHash: "ab".repeat(32), cbor: "84" }));
+    let free = OWN_RESERVE;
+    const own = ownTap({ tap, freeKits: async () => free }, limiter, () => 1_000);
+    expect(await own.canTap()).toBe(true);
+    free = OWN_RESERVE - 1;
+    expect(await own.canTap()).toBe(false);
+    await expect(own.tap(to)).rejects.toBeInstanceOf(TapBusyError);
+    expect(tap).not.toHaveBeenCalled();
+    expect(limiter.leftToday(1_000)).toBe(300);
   });
 });

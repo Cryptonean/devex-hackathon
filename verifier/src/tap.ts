@@ -10,6 +10,8 @@ import {
 } from "@meshsdk/core";
 import { waitForTx } from "devex-hackathon-off-chain";
 
+import type { SignedTx } from "./broadcast.js";
+
 // The demo tap: one transaction from the deployer funds a judge's two demo
 // wallets. Each gets 15 tADA plus a separate 5 tADA UTxO (collateral), and the
 // company 1,000 tUSD. The deployer keeps ~30 "kits" at its address, each one
@@ -69,15 +71,57 @@ export class TapLimiter {
     this.all = [...this.all.filter((t) => t > now - DAY_MS), now];
   }
 
+  /** Taps left in today's budget. */
+  leftToday(now: number): number {
+    return this.opts.perDay - this.all.filter((t) => t > now - DAY_MS).length;
+  }
+
+  /** Count a tap the verifier makes on its own (a phone wallet, the demo seed company) in today's budget; false when it is spent. */
+  recordOwn(now: number): boolean {
+    if (this.leftToday(now) <= 0) return false;
+    this.all = [...this.all.filter((t) => t > now - DAY_MS), now];
+    return true;
+  }
+
   /** Forget a tap that failed or found the tap busy, so the judge can try again without using up a slot. */
   release(addresses: string[], ip?: string, at?: number): void {
     this.funded = new Set([...this.funded].filter((a) => !addresses.includes(a)));
-    if (ip !== undefined && at !== undefined) {
-      this.byIp.set(ip, (this.byIp.get(ip) ?? []).filter((t) => t !== at));
-      const i = this.all.lastIndexOf(at);
-      if (i >= 0) this.all = [...this.all.slice(0, i), ...this.all.slice(i + 1)];
-    }
+    if (at === undefined) return;
+    if (ip !== undefined) this.byIp.set(ip, (this.byIp.get(ip) ?? []).filter((t) => t !== at));
+    const i = this.all.lastIndexOf(at);
+    if (i >= 0) this.all = [...this.all.slice(0, i), ...this.all.slice(i + 1)];
   }
+}
+
+/** Free kits the verifier's own fundings leave for the judges' tap. */
+export const OWN_RESERVE = 5;
+
+/**
+ * The tap for wallets the verifier funds on its own: phone wallets and the
+ * phone demo seed company. Each such tap counts in the judges' daily budget,
+ * and none runs while fewer than OWN_RESERVE kits are free, so the phone path
+ * cannot drain the kits the main demo tap needs. `canTap` says whether one
+ * more would run now.
+ */
+export function ownTap(
+  t: { tap: (to: TapTargets) => Promise<TapResult>; freeKits: () => Promise<number> },
+  limiter: TapLimiter,
+  now: () => number,
+): { tap: (to: TapTargets) => Promise<TapResult>; canTap: () => Promise<boolean> } {
+  return {
+    canTap: async () => limiter.leftToday(now()) > 0 && (await t.freeKits()) >= OWN_RESERVE,
+    async tap(to) {
+      if ((await t.freeKits()) < OWN_RESERVE) throw new TapBusyError("The last tap kits are kept for the demo tap");
+      const at = now();
+      if (!limiter.recordOwn(at)) throw new Error("The tap has handed out all of today's test funds");
+      try {
+        return await t.tap(to);
+      } catch (e) {
+        limiter.release([], undefined, at);
+        throw e;
+      }
+    },
+  };
 }
 
 export function tapParts(to: TapTargets, stableUnit: string): PartEntry[] {
@@ -155,6 +199,8 @@ export type TapperDeps = {
   pool: KitPool;
   now: () => number;
   log?: (message: string) => void;
+  /** After each submit, in the background: the tx to a second node, and once more if not seen (broadcast.ts). */
+  relay?: (tx: SignedTx) => Promise<void>;
 };
 
 let tail: Promise<unknown> = Promise.resolve();
@@ -176,7 +222,12 @@ export function queueLength(): number {
 }
 
 /** The tap and its refill, over one deployer wallet. */
-export function createTapper(d: TapperDeps): { tap: (to: TapTargets) => Promise<TapResult>; refill: () => Promise<string | null> } {
+export function createTapper(d: TapperDeps): {
+  tap: (to: TapTargets) => Promise<TapResult>;
+  refill: () => Promise<string | null>;
+  /** Kits at the deployer that no tap holds. */
+  freeKits: () => Promise<number>;
+} {
   let refilling: Promise<string | null> | null = null;
   const stableUnit = d.pool.stableUnit;
 
@@ -190,6 +241,7 @@ export function createTapper(d: TapperDeps): { tap: (to: TapTargets) => Promise<
     });
     await built.sign({ signers: d.signer });
     await built.submit({ submitter: d.provider });
+    void d.relay?.(built);
     d.log?.(`Refill ${built.txHash}: ${count} new tap kits`);
     // Wait, so the next refill does not spend the same funds again.
     await waitForTx(d.provider, built.txHash, d.address);
@@ -224,6 +276,7 @@ export function createTapper(d: TapperDeps): { tap: (to: TapTargets) => Promise<
       if (!cbor) throw new Error("The tap transaction was not signed");
       sent = true;
       await built.submit({ submitter: d.provider });
+      void d.relay?.(built);
       return { txHash: built.txHash, cbor };
     } catch (e) {
       // A failed submit may still have reached the node: then the kit stays
@@ -233,5 +286,7 @@ export function createTapper(d: TapperDeps): { tap: (to: TapTargets) => Promise<
     }
   }
 
-  return { tap, refill };
+  const freeKits = async (): Promise<number> => d.pool.free(await d.provider.fetchAddressUTxOs(d.address), d.now()).length;
+
+  return { tap, refill, freeKits };
 }
