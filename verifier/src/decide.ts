@@ -1,5 +1,12 @@
-// The verifier's decision rule: six checks, each explained in one plain
-// sentence, so the judge always sees why a claim was approved or held back.
+import { type Member, MEMBERS, type MemberVote, QUORUM } from "./committee.js";
+
+// The verifier's decision rule: three committee members, each judging its own
+// checks, each check explained in one plain sentence, so the judge always sees
+// why a claim was approved or held back. A member rejects when any of its
+// checks fails, approves when none fails and one gives positive evidence of
+// failed seed, and abstains otherwise. Two approvals approve the claim, unless
+// any member rejects: one reject sends it to a person, so a fake photo plus
+// the rain records cannot outvote a satellite that saw the field turn green.
 
 export type PhotoCheck = {
   status: "failed" | "sprouted" | "unclear" | "skipped";
@@ -23,6 +30,11 @@ export type LandCheck = { status: "cropland" | "other" | "unknown"; worldCoverCl
 
 /** Where the photo says it was taken (EXIF GPS), against the field. */
 export type ExifCheck = { status: "near" | "far" | "none"; metres: number | null; note: string };
+
+export type LotStatus = "flagged" | "healthy" | "too_early" | "not_enough_fields" | "unclear";
+
+/** The Seed-Lot Index of the claim's batch; "none" when it has no result yet. */
+export type LotCheck = { status: LotStatus | "none"; score: number | null; note: string };
 
 export type Decision = { decision: "approved" | "manual_review"; reasons: string[] };
 
@@ -107,22 +119,80 @@ function exifReason(e: ExifCheck): { ok: boolean; reason: string } {
   }
 }
 
+const scoreText = (score: number | null): string => (score === null ? "" : ` (score ${score} of 100)`);
+
+function lotReason(l: LotCheck): { ok: boolean; reason: string } {
+  const note = l.note ? ` ${sentence(l.note)}` : "";
+  switch (l.status) {
+    case "flagged":
+      return { ok: true, reason: `The Seed-Lot Index flags this seed lot: most of its fields did not turn green while nearby fields did${scoreText(l.score)}.${note}` };
+    case "healthy":
+      return { ok: true, reason: `The Seed-Lot Index finds this seed lot healthy: most of its fields turned green${scoreText(l.score)}.${note}` };
+    case "too_early":
+      return { ok: true, reason: `It is too early for the Seed-Lot Index on this lot: it needs 3 weeks after activation.${note}` };
+    case "not_enough_fields":
+      return { ok: true, reason: `The Seed-Lot Index has fewer than 3 fields with a satellite result for this lot.${note}` };
+    case "unclear":
+      return { ok: true, reason: `The Seed-Lot Index cannot tell whether this seed lot failed${scoreText(l.score)}.${note}` };
+    case "none":
+      return { ok: true, reason: `The Seed-Lot Index has no result for this lot yet.${note}` };
+  }
+}
+
+function claimsReason(batchClaims: number, minBatchClaims: number): { ok: boolean; reason: string } {
+  return batchClaims >= minBatchClaims
+    ? { ok: true, reason: `This batch has ${batchClaims} claim(s), at least the ${minBatchClaims} needed.` }
+    : { ok: true, reason: `This batch has ${batchClaims} claim(s); the records count as evidence from ${minBatchClaims}.` };
+}
+
+/** Reject on any failed check; approve with positive evidence; else abstain. */
+function vote(member: Member, checks: { ok: boolean; reason: string }[], positive: boolean): MemberVote {
+  const { name } = MEMBERS[member];
+  const reasons = checks.map((c) => c.reason);
+  return { member, name, vote: checks.some((c) => !c.ok) ? "reject" : positive ? "approve" : "abstain", reasons };
+}
+
+const approvals = (members: MemberVote[]): number => members.filter((m) => m.vote === "approve").length;
+const rejecters = (members: MemberVote[]): string[] => members.filter((m) => m.vote === "reject").map((m) => m.name);
+
+/** Approved: at least QUORUM members approve and none rejects. */
+const isApproved = (members: MemberVote[]): boolean => approvals(members) >= QUORUM && rejecters(members).length === 0;
+
+/** The last reason: how the committee voted, and what that means. `reviewed`: a person approved it at the review desk. */
+export function outcome(members: MemberVote[], reviewed = false): string {
+  const yes = approvals(members);
+  const no = rejecters(members);
+  if (reviewed) return `A reviewer approved this claim for the committee: ${yes} of ${members.length} members signed, at least the ${QUORUM} needed.`;
+  if (no.length) {
+    return `The committee did not approve: ${no.join(" and ")} rejected this claim, so a person reviews it (${yes} of ${members.length} approved).`;
+  }
+  return yes >= QUORUM
+    ? `The committee approved: ${yes} of ${members.length} members, at least the ${QUORUM} needed.`
+    : `Only ${yes} of ${members.length} committee members approved; ${QUORUM} are needed, so a person reviews this claim.`;
+}
+
 export function decide(i: {
   photo: PhotoCheck;
   rain: RainCheck;
   ndvi: NdviCheck;
   land: LandCheck;
   exif: ExifCheck;
+  lot: LotCheck;
   batchClaims: number;
   minBatchClaims: number;
-}): Decision {
-  const checks = [photoReason(i.photo), rainReason(i.rain), ndviReason(i.ndvi), landReason(i.land), exifReason(i.exif)];
-  const enough = i.batchClaims >= i.minBatchClaims;
-  const claims = enough
-    ? `This batch has ${i.batchClaims} claim(s), at least the ${i.minBatchClaims} needed.`
-    : `This batch has ${i.batchClaims} claim(s); ${i.minBatchClaims} are needed before one is approved automatically.`;
+}): Decision & { members: MemberVote[] } {
+  const members = [
+    vote(0, [photoReason(i.photo), exifReason(i.exif)], i.photo.status === "failed"),
+    vote(1, [ndviReason(i.ndvi), landReason(i.land), lotReason(i.lot)], i.ndvi.status === "not_green" || i.lot.status === "flagged"),
+    vote(
+      2,
+      [rainReason(i.rain), claimsReason(i.batchClaims, i.minBatchClaims)],
+      i.rain.status === "adequate" && i.batchClaims >= i.minBatchClaims,
+    ),
+  ];
   return {
-    decision: checks.every((c) => c.ok) && enough ? "approved" : "manual_review",
-    reasons: [...checks.map((c) => c.reason), claims],
+    decision: isApproved(members) ? "approved" : "manual_review",
+    reasons: [...members.flatMap((m) => m.reasons), outcome(members)],
+    members,
   };
 }

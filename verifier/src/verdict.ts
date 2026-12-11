@@ -1,4 +1,4 @@
-import { blake2b256, signWith, verdictMessage } from "devex-hackathon-off-chain";
+import { blake2b256, memberSeed, signWith, verdictMessage, type Vote } from "devex-hackathon-off-chain";
 
 /** How long a signed verdict stays valid: 30 minutes. */
 export const VERDICT_TTL_MS = 1_800_000;
@@ -18,15 +18,25 @@ export function evidenceHash(
   return blake2b256(photoHash(photo) + claim.batchName + index + claim.farmer);
 }
 
-/** The verifier's Ed25519 signature over the verdict message Furrow checks. */
-export function signVerdict(
+/**
+ * One vote per approving member: its own key's Ed25519 signature over the
+ * verdict message Furrow checks. Votes come back in ascending member order,
+ * as the contract wants them.
+ */
+export function signVotes(
   seed: string,
+  members: readonly number[],
   policyId: string,
   coverName: string,
   evidence: string,
   validUntil: number,
-): Promise<string> {
-  return signWith(seed, verdictMessage(policyId, coverName, evidence, validUntil));
+): Promise<Vote[]> {
+  const message = verdictMessage(policyId, coverName, evidence, validUntil);
+  return Promise.all(
+    [...new Set(members)]
+      .sort((a, b) => a - b)
+      .map(async (member) => ({ member, signature: await signWith(memberSeed(seed, member), message) })),
+  );
 }
 
 /** blake2b-256 of the photo bytes: the key of a stored sample result. */

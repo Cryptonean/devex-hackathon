@@ -1,14 +1,16 @@
-import { blake2b256, signWith } from "devex-hackathon-off-chain";
+import { blake2b256, memberSeed, type Reading, signWith } from "devex-hackathon-off-chain";
 
+import type { Member } from "./committee.js";
 import type { LatLon } from "./location.js";
-import { type DateWindow, dayCount, type SourceDaily } from "./rain.js";
+import { type DateWindow, dayCount, type SourceDaily, type SourceName } from "./rain.js";
 
-// The weather oracle: a signed rainfall reading for a geohash-5 area and a
-// window, which the `weather` validator checks against the Settings verifier
-// key. Real windows sum the daily rain of both archives (Open-Meteo, NASA
-// POWER) over the window's UTC days and report their mean; both must have
-// every day. A demo window (the demo farm's area, at most 10 minutes long)
-// gets the real rainfall of a fixed past dry spell at the demo farm, and says so.
+// The weather oracle: signed rainfall readings for a geohash-5 area and a
+// window, which the `weather` validator checks against the Settings committee
+// keys. Each member signs its own figure: member 0 the Open-Meteo total,
+// member 1 the NASA POWER total (each summed over the window's UTC days, and
+// only when the source has every day), member 2 the mean of the sources that
+// do, when at least two do. A demo window (the demo farm's area, at most 10 minutes long) gets the
+// real rainfall of a fixed past dry spell at the demo farm, and says so.
 
 const DAY_MS = 86_400_000;
 export const DEMO_WINDOW_MAX_MS = 10 * 60_000;
@@ -16,19 +18,34 @@ const MAX_WINDOW_MS = 366 * DAY_MS;
 const GEOHASH = "0123456789bcdefghjkmnpqrstuvwxyz";
 const PREFIX = Buffer.from("seedproof-weather-v1", "ascii").toString("hex");
 
-export type WeatherReading = {
+export type WeatherReadings = {
   area: string;
   windowStart: number;
   windowEnd: number;
-  /** Tenths of a millimetre. */
-  rainfall: number;
+  /** One per member that could read, in member order; rainfall in tenths of a millimetre. */
+  readings: (Reading & { source: string })[];
   sources: string[];
-  signature: string;
   note?: string;
 };
 
-/** The demo farm's precomputed dry spell (samples/demo-farm.json). */
-export type DemoWeather = { from: string; to: string; rainfall: number; sources: string[] };
+/**
+ * The demo farm's precomputed dry spell (samples/demo-farm.json): the mean
+ * (`rainfall`) and each source's total, in tenths of a millimetre.
+ */
+export type DemoWeather = {
+  from: string;
+  to: string;
+  rainfall: number;
+  sources: string[];
+  bySource: { source: SourceName; tenths: number }[];
+};
+
+/** Which member reads which source; member 2 takes their mean. */
+const SOURCE_MEMBER: Record<SourceName, Member> = { "Open-Meteo": 0, "NASA POWER": 1 };
+const MEAN_MEMBER: Member = 2;
+export const MEAN_SOURCE = "Mean of sources";
+/** Member 2 signs the mean only of at least this many complete sources. */
+const MIN_MEAN_SOURCES = 2;
 
 export class ReadingError extends Error {
   constructor(
@@ -116,7 +133,7 @@ export type ReadingDeps = {
 export async function weatherReading(
   q: { area: unknown; windowStart: unknown; windowEnd: unknown },
   d: ReadingDeps,
-): Promise<WeatherReading> {
+): Promise<WeatherReadings> {
   if (!d.scriptHash) throw new ReadingError("The weather cover is not set up on this server", 503);
   const whole = (v: unknown): number | null => (typeof v === "string" && /^\d{1,16}$/.test(v) ? Number(v) : null);
   const windowStart = whole(q.windowStart);
@@ -129,27 +146,46 @@ export async function weatherReading(
   if (windowEnd > d.now()) throw new ReadingError("This window has not ended yet", 409);
   const area = q.area;
 
-  let rainfall: number;
+  let known: { source: SourceName; tenths: number }[];
+  let mean: number;
   let sources: string[];
   let note: string | undefined;
   if (area === d.demoArea && windowEnd - windowStart <= DEMO_WINDOW_MAX_MS) {
-    ({ rainfall, sources } = d.demo);
+    ({ bySource: known, rainfall: mean, sources } = d.demo);
     note = `Demo reading: the real rainfall at the demo farm in a past dry spell (${d.demo.from} to ${d.demo.to}), not in this window`;
   } else {
     const days = windowDays(windowStart, windowEnd);
     const daily = await d.daily(geohashCentre(area), days);
-    const totals = daily.map((s) =>
+    // A source counts only with every day of the window.
+    const totalOf = (s: SourceDaily): number | null =>
       s.days !== null && s.days.length === dayCount(days) && s.days.every((v) => v !== null)
-        ? { source: s.source, tenths: Math.round((s.days as number[]).reduce((a, v) => a + v, 0) * 10) }
-        : null,
-    );
-    if (totals.some((t) => t === null)) {
-      throw new ReadingError("The rain data for this window is not complete yet: try again later", 409);
-    }
-    const known = totals as { source: string; tenths: number }[];
-    rainfall = Math.round(known.reduce((a, t) => a + t.tenths, 0) / known.length);
+        ? Math.round((s.days as number[]).reduce((a, v) => a + v, 0) * 10)
+        : null;
+    const totals = daily.map((s) => ({ source: s.source, tenths: totalOf(s) }));
+    known = totals.filter((t): t is { source: SourceName; tenths: number } => t.tenths !== null);
+    if (known.length === 0) throw new ReadingError("The rain data for this window is not complete yet: try again later", 409);
+    mean = Math.round(known.reduce((a, t) => a + t.tenths, 0) / known.length);
     sources = known.map((t) => `${t.source} ${(t.tenths / 10).toFixed(1)} mm, ${days.from} to ${days.to}`);
+    const missing = totals.filter((t) => t.tenths === null).map((t) => t.source);
+    if (missing.length) note = `No complete data from ${missing.join(" or ")} for this window, so its member did not sign`;
   }
-  const signature = await signWith(d.seed, weatherMessage(d.scriptHash, area, windowStart, windowEnd, rainfall));
-  return { area, windowStart, windowEnd, rainfall, sources, signature, ...(note ? { note } : {}) };
+  // Member 2 signs the mean only of two or more sources: over one source it
+  // would sign the same figure as that source's member, and 2 of 3 would rest
+  // on a single feed.
+  const meanSigns = known.length >= MIN_MEAN_SOURCES;
+  if (!meanSigns) {
+    const why = "member 2 (the mean) signs only with two complete sources";
+    note = note ? `${note}; ${why}` : `Only one complete rain source, so ${why}`;
+  }
+  const figures = [
+    ...known.map((t) => ({ member: SOURCE_MEMBER[t.source], rainfall: t.tenths, source: t.source as string })),
+    ...(meanSigns ? [{ member: MEAN_MEMBER, rainfall: mean, source: MEAN_SOURCE }] : []),
+  ].sort((a, b) => a.member - b.member);
+  const readings = await Promise.all(
+    figures.map(async (f) => ({
+      ...f,
+      signature: await signWith(memberSeed(d.seed, f.member), weatherMessage(d.scriptHash, area, windowStart, windowEnd, f.rainfall)),
+    })),
+  );
+  return { area, windowStart, windowEnd, readings, sources, ...(note ? { note } : {}) };
 }

@@ -1,13 +1,18 @@
+import type { Reading } from "devex-hackathon-off-chain";
+
+import { QUORUM } from "./committee.js";
 import { messageOf } from "./http.js";
-import type { WeatherReading } from "./weather.js";
+import type { WeatherReadings } from "./weather.js";
 
 // The weather keeper: every 30 s it lists the policies at the weather address,
-// takes those whose window has ended, gets one signed reading per (area,
-// window), and settles the ones that reading pays (rainfall below their
-// threshold) through `settle`, which builds and submits the payout from the
-// verifier's wallet (fees only: the money can only go to the farmer). Policies
-// a reading does not pay are left for the company to refund. A submitted
-// policy is not sent again until it is gone from the list or RETRY_MS passed.
+// takes those whose window has ended, gets the committee's signed readings
+// once per (area, window), and settles the policies they pay through
+// `settle`, which builds and submits the payout from the verifier's wallet
+// (fees only: the money can only go to the farmer). A policy is paid when at
+// least QUORUM readings are below its threshold, with exactly those readings.
+// Policies the readings do not pay are left for the company to refund. A
+// submitted policy is not sent again until it is gone from the list or
+// RETRY_MS passed.
 
 export const KEEPER_INTERVAL_MS = 30_000;
 export const RETRY_MS = 5 * 60_000;
@@ -26,9 +31,9 @@ export type KeeperPolicy = {
 
 export type KeeperDeps<P extends KeeperPolicy> = {
   listPolicies: () => Promise<P[]>;
-  reading: (area: string, windowStart: number, windowEnd: number) => Promise<WeatherReading>;
-  /** Build, sign and submit one payout of `policies` with `reading`; resolves to the tx hash. */
-  settle: (policies: P[], reading: WeatherReading) => Promise<string>;
+  reading: (area: string, windowStart: number, windowEnd: number) => Promise<WeatherReadings>;
+  /** Build, sign and submit one payout of `policies` with `readings` (member order); resolves to the tx hash. */
+  settle: (policies: P[], readings: Reading[]) => Promise<string>;
   now: () => number;
   log?: (message: string) => void;
 };
@@ -60,14 +65,14 @@ export async function keeperTick<P extends KeeperPolicy>(
 
   const hashes: string[] = [];
   const recent = () => settled.filter((t) => t > now - 3_600_000).length;
-  const settle = async (batch: P[], reading: WeatherReading): Promise<boolean> => {
+  const settle = async (batch: P[], readings: Reading[]): Promise<boolean> => {
     if (recent() >= MAX_SETTLES_PER_HOUR) {
       d.log?.("Keeper: hourly payout limit reached; waiting");
       return false;
     }
     batch.forEach((p) => sent.set(p.ref, now));
     try {
-      const hash = await d.settle(batch, reading);
+      const hash = await d.settle(batch, readings);
       settled.push(now);
       hashes.push(hash);
       d.log?.(`Keeper: paid ${batch.length} policy(ies) in ${hash}`);
@@ -80,19 +85,31 @@ export async function keeperTick<P extends KeeperPolicy>(
   };
   for (const group of [...groups.values()].slice(0, MAX_GROUPS_PER_TICK)) {
     const { area, windowStart, windowEnd } = group[0];
-    let reading: WeatherReading;
+    let readings: Reading[];
     try {
-      reading = await d.reading(area, windowStart, windowEnd);
+      ({ readings } = await d.reading(area, windowStart, windowEnd));
     } catch (e) {
       d.log?.(`Keeper: no reading for ${area} yet (${messageOf(e)})`);
       continue;
     }
-    const payable = group.filter((p) => reading.rainfall < p.threshold);
-    for (let i = 0; i < payable.length; i += SETTLE_BATCH) {
-      const batch = payable.slice(i, i + SETTLE_BATCH);
-      // A batch that fails is tried one policy at a time, so one bad policy blocks no other.
-      if (!(await settle(batch, reading)) && batch.length > 1) {
-        for (const p of batch) await settle([p], reading);
+    // Policies paid by the same readings go out together.
+    const byReadings = new Map<string, { readings: Reading[]; policies: P[] }>();
+    for (const p of group) {
+      const dry = readings
+        .filter((r) => r.rainfall < p.threshold)
+        .sort((a, b) => a.member - b.member)
+        .map(({ member, rainfall, signature }) => ({ member, rainfall, signature }));
+      if (dry.length < QUORUM) continue;
+      const key = dry.map((r) => r.member).join(",");
+      byReadings.set(key, { readings: dry, policies: [...(byReadings.get(key)?.policies ?? []), p] });
+    }
+    for (const { readings: dry, policies: payable } of byReadings.values()) {
+      for (let i = 0; i < payable.length; i += SETTLE_BATCH) {
+        const batch = payable.slice(i, i + SETTLE_BATCH);
+        // A batch that fails is tried one policy at a time, so one bad policy blocks no other.
+        if (!(await settle(batch, dry)) && batch.length > 1) {
+          for (const p of batch) await settle([p], dry);
+        }
       }
     }
   }

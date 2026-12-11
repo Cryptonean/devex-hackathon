@@ -1,6 +1,8 @@
-// The review page: lists claims and lets the admin approve one by hand. The
-// page holds no data itself; it asks for the admin token and sends it as a
-// bearer token to /api/review. Everything is written with textContent.
+// The review page: lists claims and lets the admin approve one by hand, as
+// committee member 2. A claim also needs another member's approval; when it
+// has none the page says so instead of offering the button. The page holds no
+// data itself; it asks for the admin token and sends it as a bearer token to
+// /api/review. Everything is written with textContent.
 
 export function reviewHtml(nonce: string): string {
   return `<!DOCTYPE html>
@@ -24,7 +26,7 @@ export function reviewHtml(nonce: string): string {
 <h1>Claim review</h1>
 <form id="login"><label>Admin token <input id="token" type="password" autocomplete="off"></label> <button>Show claims</button></form>
 <p id="msg" role="status"></p>
-<table hidden id="claims"><thead><tr><th>When</th><th>Batch / bag</th><th>Farmer</th><th>Decision</th><th>Reasons</th><th></th></tr></thead><tbody></tbody></table>
+<table hidden id="claims"><thead><tr><th>When</th><th>Batch / bag</th><th>Farmer</th><th>Decision</th><th>Committee</th><th>Reasons</th><th></th></tr></thead><tbody></tbody></table>
 <script nonce="${nonce}">
 const $ = (id) => document.getElementById(id);
 const auth = () => ({ Authorization: "Bearer " + sessionStorage.getItem("reviewToken") });
@@ -47,10 +49,15 @@ async function load() {
     cell(row, new Date(c.createdAt).toLocaleString());
     cell(row, c.batchName.slice(0, 16) + "… / " + c.index, true);
     cell(row, c.farmer.slice(0, 16) + "…", true);
-    cell(row, c.verdict ? c.decision.decision + " (signed)" : c.decision.decision);
+    const members = c.committee ? c.committee.members : [];
+    const votes = c.votes || [];
+    cell(row, c.decision.decision + " (" + votes.length + " of 3 signed)");
+    cell(row, members.map((m) => m.name + ": " + m.vote).join("; ") || "No committee (older claim)");
     cell(row, c.decision.reasons.join(" "));
     const td = row.insertCell();
-    if (!c.verdict) {
+    if (!members.some((m) => m.member !== 2 && m.vote === "approve")) {
+      td.textContent = "No second member approved: the desk votes as member 2 only, so it cannot approve this claim.";
+    } else if (c.decision.decision !== "approved") {
       const b = document.createElement("button");
       b.textContent = "Approve";
       b.onclick = async () => {

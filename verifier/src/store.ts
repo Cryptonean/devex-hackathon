@@ -2,7 +2,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
-import type { Decision, ExifCheck, LandCheck, NdviCheck, PhotoCheck, RainCheck } from "./decide.js";
+import type { Vote } from "devex-hackathon-off-chain";
+
+import type { MemberVote } from "./committee.js";
+import type { Decision, ExifCheck, LandCheck, LotCheck, NdviCheck, PhotoCheck, RainCheck } from "./decide.js";
 
 // The claim log: one JSON file, rewritten whole on each change (temp file +
 // rename, so a crash never leaves half a file). Writes run one at a time.
@@ -16,6 +19,11 @@ export type ClaimRecord = {
   farmer: string;
   evidence: string;
   decision: Decision;
+  /** How each committee member voted; absent in claims stored before the committee. */
+  committee?: { quorum: number; members: MemberVote[] };
+  /** The approving members' signatures, in member order; only once the claim is approved. */
+  votes?: Vote[];
+  /** The single verifier signature of claims stored before the committee. */
   verdict?: string;
   validUntil?: number;
   createdAt: number;
@@ -25,6 +33,7 @@ export type ClaimRecord = {
   ndviCheck?: NdviCheck;
   landCheck?: LandCheck;
   exifCheck?: ExifCheck;
+  lotCheck?: LotCheck;
   field?: { lat: number; lon: number; source: "pin" | "demo" };
 };
 

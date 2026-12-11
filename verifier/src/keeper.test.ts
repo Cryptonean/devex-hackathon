@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { CHAIN_LAG_MS, type KeeperPolicy, keeperTick, MAX_SETTLES_PER_HOUR, RETRY_MS, SETTLE_BATCH, startKeeper } from "./keeper.js";
-import type { WeatherReading } from "./weather.js";
+import type { WeatherReadings } from "./weather.js";
 
 const NOW = 1_800_000_000_000;
 const policy = (n: number, over: Partial<KeeperPolicy> = {}): KeeperPolicy => ({
@@ -12,17 +12,18 @@ const policy = (n: number, over: Partial<KeeperPolicy> = {}): KeeperPolicy => ({
   threshold: 100,
   ...over,
 });
-const reading = (rainfall: number) =>
+/** Members 0, 1 and 2 read `rainfall`, or the three figures given. */
+const reading = (...rainfall: number[]) =>
   vi.fn(
-    async (area: string, windowStart: number, windowEnd: number): Promise<WeatherReading> => ({
+    async (area: string, windowStart: number, windowEnd: number): Promise<WeatherReadings> => ({
       area,
       windowStart,
       windowEnd,
-      rainfall,
+      readings: [0, 1, 2].map((member) => ({ member, rainfall: rainfall[member] ?? rainfall[0], signature: "00" })),
       sources: [],
-      signature: "00",
     }),
   );
+const members = (call: unknown[]) => (call[1] as { member: number }[]).map((r) => r.member);
 
 describe("keeper", () => {
   it("settles ended policies the reading pays, one reading per area and window", async () => {
@@ -38,7 +39,37 @@ describe("keeper", () => {
     const hashes = await keeperTick({ listPolicies: async () => policies, reading: read, settle, now: () => NOW }, new Map());
     expect(hashes).toEqual(["tx-01", "tx-4"]);
     expect(read).toHaveBeenCalledTimes(2);
-    expect(settle.mock.calls[0][1]).toMatchObject({ rainfall: 37 });
+    expect(settle.mock.calls[0][1]).toEqual([0, 1, 2].map((member) => ({ member, rainfall: 37, signature: "00" })));
+  });
+
+  it("pays with the readings below each threshold, only when at least a quorum of them are", async () => {
+    // The demo spell: Open-Meteo 16.9 mm, NASA POWER 3.4 mm, mean 10.2 mm.
+    const policies = [
+      policy(0, { threshold: 200 }), // all three below
+      policy(1, { threshold: 150 }), // members 1 and 2 below
+      policy(2, { threshold: 100 }), // only member 1 below: not paid
+      policy(3, { threshold: 160 }), // members 1 and 2 below, with policy 1
+    ];
+    const settle = vi.fn(async (ps: KeeperPolicy[]) => `tx-${ps.map((p) => p.ref.slice(-1)).join("")}`);
+    const hashes = await keeperTick({ listPolicies: async () => policies, reading: reading(169, 34, 102), settle, now: () => NOW }, new Map());
+    expect(hashes).toEqual(["tx-0", "tx-13"]);
+    expect(settle.mock.calls.map(members)).toEqual([
+      [0, 1, 2],
+      [1, 2],
+    ]);
+  });
+
+  it("does not pay when fewer than a quorum of members could read", async () => {
+    const settle = vi.fn(async () => "tx");
+    const one = vi.fn(async (area: string, windowStart: number, windowEnd: number): Promise<WeatherReadings> => ({
+      area,
+      windowStart,
+      windowEnd,
+      readings: [{ member: 2, rainfall: 0, signature: "00" }],
+      sources: [],
+    }));
+    expect(await keeperTick({ listPolicies: async () => [policy(0)], reading: one, settle, now: () => NOW }, new Map())).toEqual([]);
+    expect(settle).not.toHaveBeenCalled();
   });
 
   it("does not resend a submitted policy until it is gone or the retry time passed, and retries failures", async () => {
