@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 import { scriptAddressOf, scriptHashOf } from "@contracts-library/meshjs";
 import { deserializeAddress, output } from "@meshsdk/core";
@@ -6,7 +6,7 @@ import { deserializeAddress, output } from "@meshsdk/core";
 import { type Account, type Chain, submit, waitForTx } from "./cip113/chain.js";
 import { deployCore, loadCore } from "./cip113/deploy.js";
 import { setupFurrowCovers } from "./cip113/setup.js";
-import { blake2b256, publicKeyOf } from "./furrow/codes.js";
+import { blake2b256, memberSeed, publicKeyOf } from "./furrow/codes.js";
 import { furrowScriptFor, libraryVestingHash } from "./furrow/contract.js";
 import type { DeploymentRecord } from "./furrow/deployment.js";
 import { launchFurrowSettings } from "./furrow/settings.js";
@@ -20,20 +20,28 @@ import { type WeatherRecord, weatherScriptFor } from "./weather/contract.js";
 //   1. mint a test stablecoin to the deployer (1,000,000 tUSD, 6 decimals);
 //   2. deploy the CIP-113 core (the deployer holds its upgrade key);
 //   3. launch Settings: fee 0.05 tUSD per bag to the deployer, the test
-//      stablecoin, the verifier key, a 1-hour notice before any change takes effect;
+//      stablecoin, the verifier committee (3 keys, 2 must sign), a 1-hour
+//      notice before any change takes effect;
 //   4. store Furrow as a reference script and register the cover token;
 //   5. store the weather cover script as a reference script.
 //
 // Each finished step is saved to deployments/<network>.json, so a rerun after a
 // failure continues where it stopped instead of paying again. The verifier's
-// secret seed is created once and kept in .env.local (VERIFIER_SEED).
+// secret seed is created once and kept in .env.local (VERIFIER_SEED); member
+// i's key is derived from it with `memberSeed(VERIFIER_SEED, i)`.
+//
+// A record from before the committee (one `verifier` key) is copied to
+// deployments/<network>-v1.json, then Settings, Furrow, the cover token and
+// weather are deployed fresh on the same CIP-113 core and test stablecoin.
 //
 // Run: npx tsx src/deploy.ts   (or `just deploy`)
 
 const STABLE_SUPPLY = 1_000_000_000_000n; // 1,000,000 tUSD
 const FEE_PER_BAG = 50_000n; // 0.05 tUSD
-// Notice before a Settings change (fee, verifier key, pause) takes effect.
+// Notice before a Settings change (fee, verifier committee, pause) takes effect.
 const APPLY_DELAY_MS = 3_600_000;
+const COMMITTEE_SIZE = 3;
+const QUORUM = 2;
 
 function log(step: string): void {
   process.stdout.write(`• ${step}\n`);
@@ -65,11 +73,19 @@ async function main(): Promise<void> {
 
   const file = `deployments/${name}.json`;
   mkdirSync("deployments", { recursive: true });
-  const record: DeploymentRecord & { weather?: WeatherRecord } = existsSync(file)
+  let record: DeploymentRecord & { weather?: WeatherRecord } = existsSync(file)
     ? JSON.parse(readFileSync(file, "utf-8"))
     : { network: name };
   const save = () => writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
   log(`Deploying on ${name} from ${address} (record: ${file})`);
+
+  if (record.settings && !Array.isArray(record.settings.verifiers)) {
+    const archive = `deployments/${name}-v1.json`;
+    if (!existsSync(archive)) copyFileSync(file, archive);
+    record = { network: record.network, stable: record.stable, core: record.core };
+    save();
+    log(`Kept the single-verifier deployment as ${archive}; deploying the committee version`);
+  }
 
   if (!record.stable) {
     const { policyId } = testStablePolicy(keyHash);
@@ -98,7 +114,10 @@ async function main(): Promise<void> {
   const core = await loadCore(chain, record.core);
 
   if (!record.settings) {
-    const verifier = await publicKeyOf(verifierSeed());
+    const seed = verifierSeed();
+    const verifiers = await Promise.all(
+      Array.from({ length: COMMITTEE_SIZE }, (_, i) => publicKeyOf(memberSeed(seed, i))),
+    );
     const launch = await launchFurrowSettings({
       provider,
       wallet,
@@ -115,13 +134,14 @@ async function main(): Promise<void> {
         },
         stablePolicy: record.stable.policyId,
         stableName: record.stable.name,
-        verifier,
+        verifiers,
+        quorum: QUORUM,
       },
     });
     await launch.built.sign();
     await launch.built.submit();
     await waitForTx(chain, launch.built.txHash, address);
-    record.settings = { deployment: launch.deployment, ref: launch.ref, verifier };
+    record.settings = { deployment: launch.deployment, ref: launch.ref, verifiers, quorum: QUORUM };
     save();
     log(`Settings launched: ${launch.ref.policyId}`);
   }
@@ -175,7 +195,10 @@ async function main(): Promise<void> {
     "CIP-113 programmable logic base": core.plbHash,
     "CIP-113 registry policy ID": core.core.registryNodeCs,
     "Test stablecoin policy ID (tUSD)": record.stable.policyId,
-    "Verifier public key": record.settings.verifier,
+    ...Object.fromEntries(
+      record.settings.verifiers.map((key, i) => [`Verifier committee member ${i} public key`, key]),
+    ),
+    "Verifier quorum": `${record.settings.quorum} of ${record.settings.verifiers.length}`,
     "Weather script hash": record.weather.scriptHash,
     "Weather script address": record.weather.address,
     "Weather reference script UTxO": `${record.weather.ref.txHash}#${record.weather.ref.outputIndex}`,

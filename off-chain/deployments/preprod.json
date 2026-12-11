@@ -45,49 +45,57 @@
   "settings": {
     "deployment": {
       "seedUtxo": {
-        "txHash": "210d5d6ddf34900ab558ec0c5374ef539a7c9069afe1c85e8486e2f17671ebe9",
-        "outputIndex": 0
+        "txHash": "85b8cec837c36598c1e5ceaf76b8e96f03db16f719b326a029303c7d3806931d",
+        "outputIndex": 1
       },
       "authKeyHash": "a6bab59d275a7e585b5e83a67fccad756182bdfe5f6d2bfe6e64b3c0",
       "applyDelay": 3600000
     },
     "ref": {
-      "policyId": "aac42b4aa9f80a542249f11286ca20dd56266c2b0c523bee45e06668",
+      "policyId": "393d0caf4ebfea798eb3c10c00759d057db1588c7662142b0290862b",
       "tokenName": "73657474696e6773",
-      "address": "addr_test1wz4vg26248uq54pzf8c39pk2yrw4vfnv9vx9ywlwghsxv6qyxuzcj"
+      "address": "addr_test1wqun6r90f6l757vwk0qscqr4n5zhmv2c33mxy9ptq2ggv2cp5zmmn"
     },
-    "verifier": "0b5713c7a40737167052f933a95cdd43e08b429400603503c59dfa2d7f4d60e4"
+    "verifiers": [
+      "0fa1e5ab9f4c9060d0a75103533346e92aa27d220ab71d9c7938176264db91a5",
+      "d7b6ddff5882f2e405daa5ab9f23b2cf7e4b3a303446102be26b42ca1bf60bcc",
+      "5e298148d777e34713347a2cb808742291d5940a0c3af0d434ba5e7df7a02d40"
+    ],
+    "quorum": 2
   },
   "covers": {
     "furrowRef": {
-      "txHash": "2886b6622e63af7137b677c21a23c908ed6db20b09c2415f1b743dd639a7f203",
+      "txHash": "f79bc32d0d588ccce226ad394d0f48db0f97283d492ac867fe0f3df0a7e9a4a2",
       "outputIndex": 0
     },
-    "coverPolicy": "d9c83afd7a3dbc616a4161f8c85565441cb866286262eb616fdaf81e",
+    "coverPolicy": "affb40a126e3f3c0cac31b312e973268dffe39c58d4279ea159cc84e",
     "vestingHash": "22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1"
   },
+  "weather": {
+    "scriptHash": "cd8e9f79c27dce86ccb467650cee6cc35dc69f16d4847914c5f639ed",
+    "address": "addr_test1wrxca8mecf7uapkvk3nk2r8wdnp4m35lzm2gg7g5chmrnmg5h55hu",
+    "ref": {
+      "txHash": "da9e7556ba80bb04b3cec13aae5286e4a567e657e0738021e6c8c2633e945d5b",
+      "outputIndex": 0
+    }
+  },
   "summary": {
-    "Furrow script hash (batch policy ID)": "41b722d3bbc581ddd5ea2462cc8cabcb5eb2664c1b6788f36ce231b6",
-    "Furrow script address": "addr_test1wpqmwgknh0zcrhw4agjx9nyv4094avnxfsdk0z8ndn3rrdsdyxsc7",
-    "Cover policy ID (CIP-113)": "d9c83afd7a3dbc616a4161f8c85565441cb866286262eb616fdaf81e",
-    "Furrow reference script UTxO": "2886b6622e63af7137b677c21a23c908ed6db20b09c2415f1b743dd639a7f203#0",
-    "Settings policy ID": "aac42b4aa9f80a542249f11286ca20dd56266c2b0c523bee45e06668",
-    "Settings address": "addr_test1wz4vg26248uq54pzf8c39pk2yrw4vfnv9vx9ywlwghsxv6qyxuzcj",
+    "Furrow script hash (batch policy ID)": "f762c8325aa4ef5ead343aa3d401c0d5e186c6e1e0f0c5cdd90b48b5",
+    "Furrow script address": "addr_test1wrmk9jpjt2jw7h4dxsa284qpcr27rpkxu8s0p3wdmy953dgkh6hy5",
+    "Cover policy ID (CIP-113)": "affb40a126e3f3c0cac31b312e973268dffe39c58d4279ea159cc84e",
+    "Furrow reference script UTxO": "f79bc32d0d588ccce226ad394d0f48db0f97283d492ac867fe0f3df0a7e9a4a2#0",
+    "Settings policy ID": "393d0caf4ebfea798eb3c10c00759d057db1588c7662142b0290862b",
+    "Settings address": "addr_test1wqun6r90f6l757vwk0qscqr4n5zhmv2c33mxy9ptq2ggv2cp5zmmn",
     "Vesting script hash (contracts-library)": "22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1",
     "CIP-113 programmable logic base": "21eae4e98a24bb6eb826e3f33830c37a7d090bca38610bf6b8fe774d",
     "CIP-113 registry policy ID": "4fe32baabf03912a4781316789cb3a2ff9369d8996d6fba78ffe2770",
     "Test stablecoin policy ID (tUSD)": "5d935634b8d2bc83277a3b09490d103d400227e5b860e1e7766a5a3b",
-    "Verifier public key": "0b5713c7a40737167052f933a95cdd43e08b429400603503c59dfa2d7f4d60e4",
-    "Weather script hash": "559a8ac0675a038ca9f5e76fdc1f5824f40b706435de057b7682e512",
-    "Weather script address": "addr_test1wp2e4zkqvadq8r9f7hnklhqltqj0gzmsvs6auptmw6pw2yszlyh9e",
-    "Weather reference script UTxO": "d028807d916fe67f550a7b9d0b9ea7761cc23a2aa046dd9315cdde7721ec2c7e#0"
-  },
-  "weather": {
-    "scriptHash": "559a8ac0675a038ca9f5e76fdc1f5824f40b706435de057b7682e512",
-    "address": "addr_test1wp2e4zkqvadq8r9f7hnklhqltqj0gzmsvs6auptmw6pw2yszlyh9e",
-    "ref": {
-      "txHash": "d028807d916fe67f550a7b9d0b9ea7761cc23a2aa046dd9315cdde7721ec2c7e",
-      "outputIndex": 0
-    }
+    "Verifier committee member 0 public key": "0fa1e5ab9f4c9060d0a75103533346e92aa27d220ab71d9c7938176264db91a5",
+    "Verifier committee member 1 public key": "d7b6ddff5882f2e405daa5ab9f23b2cf7e4b3a303446102be26b42ca1bf60bcc",
+    "Verifier committee member 2 public key": "5e298148d777e34713347a2cb808742291d5940a0c3af0d434ba5e7df7a02d40",
+    "Verifier quorum": "2 of 3",
+    "Weather script hash": "cd8e9f79c27dce86ccb467650cee6cc35dc69f16d4847914c5f639ed",
+    "Weather script address": "addr_test1wrxca8mecf7uapkvk3nk2r8wdnp4m35lzm2gg7g5chmrnmg5h55hu",
+    "Weather reference script UTxO": "da9e7556ba80bb04b3cec13aae5286e4a567e657e0738021e6c8c2633e945d5b#0"
   }
 }

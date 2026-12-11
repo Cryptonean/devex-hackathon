@@ -1,0 +1,93 @@
+{
+  "network": "preprod",
+  "stable": {
+    "policyId": "5d935634b8d2bc83277a3b09490d103d400227e5b860e1e7766a5a3b",
+    "name": "74555344"
+  },
+  "core": {
+    "network": "preprod",
+    "config": {
+      "networkId": 0,
+      "maxInlineDatumBytes": 1024,
+      "alwaysFailNonce": "abababababababababababababababababababababababababababababababab",
+      "protocolParamsRef": {
+        "txHash": "9e81ee100aa060b08d577a6d7f3d0fc61d6b0eab0ceb608f0f14b2b9cb6ea119",
+        "outputIndex": 0
+      },
+      "registryRef": {
+        "txHash": "9e81ee100aa060b08d577a6d7f3d0fc61d6b0eab0ceb608f0f14b2b9cb6ea119",
+        "outputIndex": 1
+      },
+      "cborHexRef": {
+        "txHash": "9e81ee100aa060b08d577a6d7f3d0fc61d6b0eab0ceb608f0f14b2b9cb6ea119",
+        "outputIndex": 2
+      },
+      "upgradeConfigRef": {
+        "txHash": "9e81ee100aa060b08d577a6d7f3d0fc61d6b0eab0ceb608f0f14b2b9cb6ea119",
+        "outputIndex": 3
+      }
+    },
+    "refs": {
+      "protocolParams": {
+        "txHash": "425d822116f1ddaee0843785b1beb703fa6484dfcbef9a4830d82f95356d6bb6",
+        "outputIndex": 0
+      },
+      "cborHex": {
+        "txHash": "c784f4e00f230faedb552ec12c4356cd9ccd408dd33f16d492aabdba1e60627e",
+        "outputIndex": 0
+      },
+      "upgradeConfig": {
+        "txHash": "639820c9e6a37698956c8a51b523234ebe5e716566b8676275f207923cc9d367",
+        "outputIndex": 0
+      }
+    }
+  },
+  "settings": {
+    "deployment": {
+      "seedUtxo": {
+        "txHash": "210d5d6ddf34900ab558ec0c5374ef539a7c9069afe1c85e8486e2f17671ebe9",
+        "outputIndex": 0
+      },
+      "authKeyHash": "a6bab59d275a7e585b5e83a67fccad756182bdfe5f6d2bfe6e64b3c0",
+      "applyDelay": 3600000
+    },
+    "ref": {
+      "policyId": "aac42b4aa9f80a542249f11286ca20dd56266c2b0c523bee45e06668",
+      "tokenName": "73657474696e6773",
+      "address": "addr_test1wz4vg26248uq54pzf8c39pk2yrw4vfnv9vx9ywlwghsxv6qyxuzcj"
+    },
+    "verifier": "0b5713c7a40737167052f933a95cdd43e08b429400603503c59dfa2d7f4d60e4"
+  },
+  "covers": {
+    "furrowRef": {
+      "txHash": "2886b6622e63af7137b677c21a23c908ed6db20b09c2415f1b743dd639a7f203",
+      "outputIndex": 0
+    },
+    "coverPolicy": "d9c83afd7a3dbc616a4161f8c85565441cb866286262eb616fdaf81e",
+    "vestingHash": "22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1"
+  },
+  "summary": {
+    "Furrow script hash (batch policy ID)": "41b722d3bbc581ddd5ea2462cc8cabcb5eb2664c1b6788f36ce231b6",
+    "Furrow script address": "addr_test1wpqmwgknh0zcrhw4agjx9nyv4094avnxfsdk0z8ndn3rrdsdyxsc7",
+    "Cover policy ID (CIP-113)": "d9c83afd7a3dbc616a4161f8c85565441cb866286262eb616fdaf81e",
+    "Furrow reference script UTxO": "2886b6622e63af7137b677c21a23c908ed6db20b09c2415f1b743dd639a7f203#0",
+    "Settings policy ID": "aac42b4aa9f80a542249f11286ca20dd56266c2b0c523bee45e06668",
+    "Settings address": "addr_test1wz4vg26248uq54pzf8c39pk2yrw4vfnv9vx9ywlwghsxv6qyxuzcj",
+    "Vesting script hash (contracts-library)": "22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1",
+    "CIP-113 programmable logic base": "21eae4e98a24bb6eb826e3f33830c37a7d090bca38610bf6b8fe774d",
+    "CIP-113 registry policy ID": "4fe32baabf03912a4781316789cb3a2ff9369d8996d6fba78ffe2770",
+    "Test stablecoin policy ID (tUSD)": "5d935634b8d2bc83277a3b09490d103d400227e5b860e1e7766a5a3b",
+    "Verifier public key": "0b5713c7a40737167052f933a95cdd43e08b429400603503c59dfa2d7f4d60e4",
+    "Weather script hash": "559a8ac0675a038ca9f5e76fdc1f5824f40b706435de057b7682e512",
+    "Weather script address": "addr_test1wp2e4zkqvadq8r9f7hnklhqltqj0gzmsvs6auptmw6pw2yszlyh9e",
+    "Weather reference script UTxO": "d028807d916fe67f550a7b9d0b9ea7761cc23a2aa046dd9315cdde7721ec2c7e#0"
+  },
+  "weather": {
+    "scriptHash": "559a8ac0675a038ca9f5e76fdc1f5824f40b706435de057b7682e512",
+    "address": "addr_test1wp2e4zkqvadq8r9f7hnklhqltqj0gzmsvs6auptmw6pw2yszlyh9e",
+    "ref": {
+      "txHash": "d028807d916fe67f550a7b9d0b9ea7761cc23a2aa046dd9315cdde7721ec2c7e",
+      "outputIndex": 0
+    }
+  }
+}
