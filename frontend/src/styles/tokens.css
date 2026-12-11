@@ -13,6 +13,8 @@
   --error-ink: #7d2b1d;
   --error-wash: #f3e0d6;
   --ok-wash: #e2e8d6;
+  /* A field that greened (satellite evidence), next to --soil for one that stayed bare. */
+  --leaf: #4f7a3a;
 
   --font-display: "Fraunces", Georgia, "Times New Roman", serif;
   --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
