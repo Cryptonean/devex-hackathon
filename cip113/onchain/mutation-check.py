@@ -2,7 +2,7 @@
 # It edits the sources in place, so run it from a copy of on-chain/:
 #   cp -R on-chain /tmp/furrow-mut && cd /tmp/furrow-mut && python3 <path>/mutation-check.py
 import json, re, subprocess
-V='validators/furrow.ak'; C='lib/furrow/codes.ak'
+V='validators/furrow.ak'; C='lib/furrow/codes.ak'; K='lib/furrow/committee.ak'
 def run():
     o = subprocess.run(['aiken','check'], capture_output=True, text=True).stdout
     if '"modules"' not in o: return 'DID NOT COMPILE'
@@ -56,11 +56,14 @@ M = [
  (V,'from >= covered.activated_at + batch.claim_from_ms','True','pay: claims open'),
  (V,'to <= covered.claim_until','True','pay: window end'),
  (V,'to <= valid_until','True','pay: verdict expiry'),
- (V,'    to - from <= max_validity_ms,\n    verify','    verify','pay: 1h'),
- (V,'RE:verify_ed25519_signature\\(\\s*params\\.verifier,[\\s\\S]*?verdict,\\s*\\)','True','pay: verdict'),
- (V,'RE:builtin\\.append_bytearray\\(\\s*policy_id,\\s*builtin\\.append_bytearray\\(\\s*cover,','builtin.append_bytearray(#"", builtin.append_bytearray( cover,','pay: policy in verdict'),
- (V,'RE:builtin\\.append_bytearray\\(\\s*cover,','builtin.append_bytearray( #"",','pay: cover in verdict'),
- (V,'builtin.integer_to_bytearray(True, 8, valid_until)','#""','pay: deadline in verdict'),
+ (V,'    to - from <= max_validity_ms,\n    approved(','    approved(','pay: 1h'),
+ (V,'RE:approved\\(\\s*params\\.verifiers,[\\s\\S]*?votes,\\s*\\)','True','pay: committee votes'),
+ (V,'params.verifiers,','testkit.params().verifiers,','pay: committee keys from Settings'),
+ (V,'params.quorum,','2,','pay: quorum from Settings'),
+ (V,'claim_message(policy_id, cover, evidence, valid_until)','claim_message(#"", cover, evidence, valid_until)','pay: policy in claim'),
+ (V,'claim_message(policy_id, cover, evidence, valid_until)','claim_message(policy_id, #"", evidence, valid_until)','pay: cover in claim'),
+ (V,'claim_message(policy_id, cover, evidence, valid_until)','claim_message(policy_id, cover, #"", valid_until)','pay: evidence in claim'),
+ (V,'claim_message(policy_id, cover, evidence, valid_until)','claim_message(policy_id, cover, evidence, 0)','pay: deadline in claim'),
  (V,'RE:batch_out\\.value == assets\\.add\\([\\s\\S]*?-batch\\.payout_per_bag,\\s*\\),','True,','pay: batch value'),
  (V,'batch_out.datum == own.datum','True','pay: batch datum'),
  (V,'RE:(pay[\\s\\S]*?)batch_out\\.address == own\\.address,','\\1True,','pay: batch address'),
@@ -112,6 +115,20 @@ M = [
  (V,'expect [Pair(cover, -1)] = minted(tx, covers)','expect [Pair(cover, -1), ..] = minted(tx, covers)','expire: burn only'),
  (V,'RE:(fn expire[\\s\\S]*?)cover_name\\(covered\\.batch, covered\\.index\\) == cover,','\\1True,','expire: token matches datum'),
  (V,'RE:(covered\\.claim_until\\),\\s*)holding_any\\(tx\\.outputs, covers\\) == \\[\\],','\\1True,','expire: no cover output'),
+ # committee (lib/furrow/committee.ak): claim message and quorum rule
+ (K,'RE:builtin\\.append_bytearray\\(\\s*claim_domain,','builtin.append_bytearray( #"",','claim: domain tag'),
+ (K,'RE:builtin\\.append_bytearray\\(\\s*script_hash,','builtin.append_bytearray( #"",','claim: script hash'),
+ (K,'RE:builtin\\.append_bytearray\\(\\s*cover,','builtin.append_bytearray( #"",','claim: cover'),
+ (K,'RE:builtin\\.append_bytearray\\(\\s*evidence,','builtin.append_bytearray( #"",','claim: evidence'),
+ (K,'builtin.integer_to_bytearray(True, 8, valid_until)','#""','claim: deadline'),
+ (K,'quorum >= 1 && ','','committee: quorum at least 1'),
+ (K,'list.length(items) >= quorum && ','','committee: enough votes'),
+ (K,'m > previous,','True,','committee: strictly ascending'),
+ (K,'valid(key, item),','True,','committee: each signature valid'),
+ (K,'each_signed(keys, m, rest, member, valid),','True,','committee: every vote checked'),
+ (K,'None -> False','None -> True','committee: member in range'),
+ (K,'fn(vote) { vote.member },','fn(_vote) { 0 },','approved: member picks the key'),
+ (K,'verify_ed25519_signature(key, message, vote.signature)','True','approved: signature over the message'),
  # codes
  (C,'rest == 0 && ','','tree: whole index'),
  (C,'#"00", key','#"01", key','tree: leaf prefix'),

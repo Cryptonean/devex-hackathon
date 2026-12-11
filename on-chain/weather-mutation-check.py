@@ -13,10 +13,11 @@ cut = open(V).read().index('// --------------------------------- TESTS')
 M = [
  (V,'expect Some(policy) = datum','expect Some(policy) = Some(testkit.policy())','spend: datum required'),
  # payout
- (V,'rainfall < policy.threshold,','True,','payout: below threshold'),
- (V,'rainfall < policy.threshold,','rainfall <= policy.threshold,','payout: strictly below'),
+ (V,'r.rainfall < policy.threshold','True','payout: every reading below threshold'),
+ (V,'r.rainfall < policy.threshold','r.rainfall <= policy.threshold','payout: strictly below'),
+ (V,'list.all(readings, fn(r) { r.rainfall < policy.threshold })','list.any(readings, fn(r) { r.rainfall < policy.threshold })','payout: all readings, not any'),
  (V,'interval.is_entirely_after(tx.validity_range, policy.window_end),','True,','payout: after window'),
- (V,'RE:(Payout[\\s\\S]*?)signed\\(\\s*oracle[\\s\\S]*?signature,\\s*\\),','\\1True,','payout: signature'),
+ (V,'RE:(Payout[\\s\\S]*?)signed\\(\\s*oracle[\\s\\S]*?readings,\\s*\\),','\\1True,','payout: committee signatures'),
  (V,'RE:output\\.address\\.payment_credential == address\\.VerificationKey\\(\\s*policy\\.farmer,\\s*\\),','True,','payout: to farmer key'),
  (V,'output.datum == InlineDatum(tag),','True,','payout: tagged with OutputReference'),
  (V,'let tag: Data = own_ref','let tag: Data = mock_output_reference(1)','payout: tag is this input'),
@@ -24,18 +25,23 @@ M = [
  (V,'RE:quantity_of\\(\\s*output\\.value,\\s*policy\\.payout_policy,','quantity_of( output.value, usd_policy,','payout: payout policy'),
  (V,'RE:(quantity_of\\(\\s*output\\.value,\\s*policy\\.payout_policy,\\s*)policy\\.payout_name,','\\1usd,','payout: payout name'),
  (V,'lovelace_of(output.value) >= lovelace_of(input.output.value),','True,','payout: policy ada to farmer'),
- # refund with a reading
+ # refund with readings
  (V,'RE:(Refund \\{[\\s\\S]*?)list\\.has\\(tx\\.extra_signatories, policy\\.company\\),','\\1True,','refund: company signs'),
- (V,'rainfall >= policy.threshold,','True,','refund: at or above threshold'),
- (V,'rainfall >= policy.threshold,','rainfall > policy.threshold,','refund: threshold inclusive'),
- (V,'RE:(Refund \\{[\\s\\S]*?)signed\\(\\s*oracle[\\s\\S]*?signature,\\s*\\),','\\1True,','refund: signature'),
+ (V,'r.rainfall >= policy.threshold','True','refund: every reading at or above threshold'),
+ (V,'r.rainfall >= policy.threshold','r.rainfall > policy.threshold','refund: threshold inclusive'),
+ (V,'list.all(readings, fn(r) { r.rainfall >= policy.threshold })','list.any(readings, fn(r) { r.rainfall >= policy.threshold })','refund: all readings, not any'),
+ (V,'RE:(Refund \\{[\\s\\S]*?)signed\\(\\s*oracle[\\s\\S]*?readings,\\s*\\),','\\1True,','refund: committee signatures'),
  # refund after timeout
  (V,'RE:(RefundAfterTimeout ->[\\s\\S]*?)list\\.has\\(tx\\.extra_signatories, policy\\.company\\),','\\1True,','timeout: company signs'),
  (V,'RE:interval\\.is_entirely_after\\(\\s*tx\\.validity_range,\\s*policy\\.window_end \\+ refund_timeout_ms,\\s*\\),','True,','timeout: after 60 days'),
  (V,'const refund_timeout_ms = 5_184_000_000','const refund_timeout_ms = 5_183_999_999','timeout: exactly 60 days'),
- # oracle and message
- (V,'settings.params.verifier','furrow_testkit.verifier','oracle: key from Settings'),
+ # oracle: the committee in Settings, each member signing its own figure
+ (V,'settings.verifiers,','[furrow_testkit.verifier_0, furrow_testkit.verifier_1, furrow_testkit.verifier_2],','oracle: committee keys from Settings'),
+ (V,'settings.quorum,','2,','oracle: quorum from Settings'),
+ (V,'fn(r) { r.member },','fn(_r) { 0 },','readings: signed by their own member'),
+ (V,'RE:verify_ed25519_signature\\(\\s*key,[\\s\\S]*?r\\.signature,\\s*\\)','True','readings: signatures checked'),
  (V,'RE:reading_message\\(\\s*script_hash,','reading_message( weather_hash,','message: own script hash'),
+ (V,'RE:(policy\\.window_end,\\s*)r\\.rainfall,','\\1policy.threshold - 1,','message: the reading\'s own rainfall'),
  (T,'RE:builtin\\.append_bytearray\\(\\s*domain,','builtin.append_bytearray( #"",','message: domain'),
  (T,'blake2b_256(area),','area,','message: area hashed'),
  (T,'builtin.integer_to_bytearray(True, 8, window_start)','#""','message: window_start'),
