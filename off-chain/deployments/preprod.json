@@ -77,6 +77,17 @@
     "CIP-113 programmable logic base": "21eae4e98a24bb6eb826e3f33830c37a7d090bca38610bf6b8fe774d",
     "CIP-113 registry policy ID": "4fe32baabf03912a4781316789cb3a2ff9369d8996d6fba78ffe2770",
     "Test stablecoin policy ID (tUSD)": "5d935634b8d2bc83277a3b09490d103d400227e5b860e1e7766a5a3b",
-    "Verifier public key": "0b5713c7a40737167052f933a95cdd43e08b429400603503c59dfa2d7f4d60e4"
+    "Verifier public key": "0b5713c7a40737167052f933a95cdd43e08b429400603503c59dfa2d7f4d60e4",
+    "Weather script hash": "559a8ac0675a038ca9f5e76fdc1f5824f40b706435de057b7682e512",
+    "Weather script address": "addr_test1wp2e4zkqvadq8r9f7hnklhqltqj0gzmsvs6auptmw6pw2yszlyh9e",
+    "Weather reference script UTxO": "d028807d916fe67f550a7b9d0b9ea7761cc23a2aa046dd9315cdde7721ec2c7e#0"
+  },
+  "weather": {
+    "scriptHash": "559a8ac0675a038ca9f5e76fdc1f5824f40b706435de057b7682e512",
+    "address": "addr_test1wp2e4zkqvadq8r9f7hnklhqltqj0gzmsvs6auptmw6pw2yszlyh9e",
+    "ref": {
+      "txHash": "d028807d916fe67f550a7b9d0b9ea7761cc23a2aa046dd9315cdde7721ec2c7e",
+      "outputIndex": 0
+    }
   }
 }

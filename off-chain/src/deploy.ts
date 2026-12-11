@@ -1,9 +1,9 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 import { scriptAddressOf, scriptHashOf } from "@contracts-library/meshjs";
-import { deserializeAddress } from "@meshsdk/core";
+import { deserializeAddress, output } from "@meshsdk/core";
 
-import { type Account, type Chain, waitForTx } from "./cip113/chain.js";
+import { type Account, type Chain, submit, waitForTx } from "./cip113/chain.js";
 import { deployCore, loadCore } from "./cip113/deploy.js";
 import { setupFurrowCovers } from "./cip113/setup.js";
 import { blake2b256, publicKeyOf } from "./furrow/codes.js";
@@ -12,6 +12,7 @@ import type { DeploymentRecord } from "./furrow/deployment.js";
 import { launchFurrowSettings } from "./furrow/settings.js";
 import { mintTestStable, TEST_STABLE_NAME, testStablePolicy } from "./furrow/stable.js";
 import { createWalletFromEnv, loadEnv, resolveNetwork } from "./node.js";
+import { type WeatherRecord, weatherScriptFor } from "./weather/contract.js";
 
 // Deploy Furrow on the network in ../.env (CARDANO_NETWORK, or a devnet when
 // INDEXER_URL is set), paid by the wallet in .env.local (MNEMONIC):
@@ -20,7 +21,8 @@ import { createWalletFromEnv, loadEnv, resolveNetwork } from "./node.js";
 //   2. deploy the CIP-113 core (the deployer holds its upgrade key);
 //   3. launch Settings: fee 0.05 tUSD per bag to the deployer, the test
 //      stablecoin, the verifier key, a 1-hour notice before any change takes effect;
-//   4. store Furrow as a reference script and register the cover token.
+//   4. store Furrow as a reference script and register the cover token;
+//   5. store the weather cover script as a reference script.
 //
 // Each finished step is saved to deployments/<network>.json, so a rerun after a
 // failure continues where it stopped instead of paying again. The verifier's
@@ -63,7 +65,7 @@ async function main(): Promise<void> {
 
   const file = `deployments/${name}.json`;
   mkdirSync("deployments", { recursive: true });
-  const record: DeploymentRecord = existsSync(file)
+  const record: DeploymentRecord & { weather?: WeatherRecord } = existsSync(file)
     ? JSON.parse(readFileSync(file, "utf-8"))
     : { network: name };
   const save = () => writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
@@ -141,6 +143,25 @@ async function main(): Promise<void> {
     log(`Cover token registered: ${coverPolicy}`);
   }
 
+  if (!record.weather) {
+    log("Storing the weather script as a reference script...");
+    const weather = weatherScriptFor(record.settings.ref);
+    const scriptHash = scriptHashOf(weather);
+    // Locked for good at the core's always-fail address, like Furrow's.
+    const txHash = await submit(chain, account, [
+      output({ address: scriptAddressOf(core.core.alwaysFailHash, chain.networkId), value: {}, scriptRef: weather }),
+    ]);
+    const ref = (await provider.fetchUTxOs(txHash)).find((u) => u.output.scriptRef);
+    if (!ref) throw new Error("The weather reference script output was not found");
+    record.weather = {
+      scriptHash,
+      address: scriptAddressOf(scriptHash, chain.networkId),
+      ref: { txHash: ref.input.txHash, outputIndex: ref.input.outputIndex },
+    };
+    save();
+    log(`Weather script stored: ${scriptHash}`);
+  }
+
   const furrow = furrowScriptFor({ settings: record.settings.ref, vestingHash, core });
   const furrowHash = scriptHashOf(furrow);
   record.summary = {
@@ -155,6 +176,9 @@ async function main(): Promise<void> {
     "CIP-113 registry policy ID": core.core.registryNodeCs,
     "Test stablecoin policy ID (tUSD)": record.stable.policyId,
     "Verifier public key": record.settings.verifier,
+    "Weather script hash": record.weather.scriptHash,
+    "Weather script address": record.weather.address,
+    "Weather reference script UTxO": `${record.weather.ref.txHash}#${record.weather.ref.outputIndex}`,
   };
   save();
   log("Done.");
