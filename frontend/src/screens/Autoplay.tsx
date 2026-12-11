@@ -3,13 +3,18 @@ import { areaOf, chainTime, outputReferenceData, waitForTx } from "devex-hackath
 import { useSyncExternalStore } from "react";
 
 import type { RoleWallets, ScreenProps } from "../App";
+import { Committee } from "../components/Committee";
+import { LotCard } from "../components/LotCard";
+import { ClaimFieldView } from "../components/SatelliteView";
 import { TxRef } from "../components/Step";
 import { type AutoplayContext, runAutoplay, sendWithRetry, type StepId, type StepState } from "../lib/autoplay";
 import { getContract, getProvider, getWeather, weatherRecord } from "../lib/chain";
 import { tryMoveCover } from "../lib/cip113Proof";
 import { requestTapTx, submitClaim } from "../lib/claim";
+import { fetchReadings, readingLines } from "../lib/committee";
 import { fmtCountdown, fmtTime } from "../lib/format";
 import { encodeLabel } from "../lib/label";
+import { fetchLots, pickDemoLot } from "../lib/lots";
 import { toStoredTerms } from "../lib/session";
 import { useNow } from "../lib/useNow";
 import { createDemoWallets, demoWallet } from "../lib/wallets";
@@ -34,9 +39,10 @@ const STEPS: { id: StepId; who: "Company" | "Farmer" | "Verifier" | "Anyone"; ti
   { id: "activate2", who: "Farmer", title: "Activate bag 2", says: "A second bag is covered. The same code used again would be refused: the bag would be fake." },
   { id: "weather", who: "Company", title: "Add weather cover", says: "If the rain fails in the farm's area, the farmer is paid without making any claim." },
   { id: "transfer", who: "Anyone", title: "Try to move the cover", says: "CIP-113 asks the Seedproof contract before a cover token can move. It says no, so a cover can't be sold. Nothing is sent." },
-  { id: "claim", who: "Verifier", title: "Claim: the seed did not sprout", says: "The verifier checks the field photo with AI, the rain from two sources and the satellite view, then signs a verdict." },
-  { id: "pay", who: "Farmer", title: "Get paid", says: "The contract checks the signature and pays from the locked money: 12 tUSD now, 8 tUSD over one minute. The cover token is burned." },
-  { id: "weatherPaid", who: "Verifier", title: "Weather payout, automatically", says: "When the rain window ends, the verifier signs the area's rainfall and its keeper pays the farmer: no claim, no click. Demo data: a 2-minute window can't be measured, so the reading is a real past dry spell at the demo farm (16 to 29 June 2026)." },
+  { id: "claim", who: "Verifier", title: "Claim: three verifiers vote", says: "Each committee member checks its own evidence: Photo AI the field photo, Satellite the field's green-up and its seed lot, Weather and records the rain and the batch's claims. A member signs only if it approves; two signatures pay, so one fooled check is not enough." },
+  { id: "pay", who: "Farmer", title: "Get paid", says: "The contract checks two of the three committee signatures and pays from the locked money: 12 tUSD now, 8 tUSD over one minute. The cover token is burned." },
+  { id: "lot", who: "Anyone", title: "Seed-Lot Index: the whole lot", says: "One failed bag can be bad luck; a failed lot is bad seed. Satellites compare fields sown from the lot with nearby fields after the same rain, and give the lot a public score. Demo data: real fields near the demo farm, split into lots for the demo." },
+  { id: "weatherPaid", who: "Verifier", title: "Weather payout, automatically", says: "When the rain window ends, each committee member signs its own rainfall reading, and the keeper pays the farmer with two dry readings: no claim, no click. Demo data: a 2-minute window can't be measured, so the readings are a real past dry spell at the demo farm (16 to 29 June 2026)." },
   { id: "collect", who: "Farmer", title: "Collect the rest", says: "The vested 8 tUSD is collected: the farmer has all 20 tUSD." },
   { id: "expire", who: "Farmer", title: "An unused cover expires", says: "Bag 2 was never claimed. When its window ends, its cover is burned and its ADA goes back to the farmer." },
   { id: "close", who: "Company", title: "The company takes back the rest", says: "Every window is over, so GreenSeed closes the batch and gets back what was not paid out." },
@@ -117,7 +123,7 @@ export function Autoplay({ session, update, addActivity, changed, onWallets }: S
                   const o = outputOf(built, `policy${i}`);
                   return { txHash: o.txHash, outputIndex: o.outputIndex };
                 });
-                ctx.weatherWindowEnd = start + WEATHER_WINDOW_MS;
+                ctx.weatherWindow = { area, windowStart: start, windowEnd: start + WEATHER_WINDOW_MS };
                 return built.txHash;
               }
             : undefined,
@@ -139,6 +145,12 @@ export function Autoplay({ session, update, addActivity, changed, onWallets }: S
                 return undefined;
               }
             : undefined,
+          weatherReadings: async (ctx: AutoplayContext) => {
+            if (!ctx.weatherWindow) return [];
+            const { readings, note } = await fetchReadings(ctx.weatherWindow);
+            return [...readingLines(readings, WEATHER_THRESHOLD_TENTHS), ...(note ? [note] : [])];
+          },
+          lotIndex: async () => pickDemoLot(await fetchLots()),
           tryTransfer: async (ctx: AutoplayContext) => {
             const contract = await getContract(farmer.wallet);
             const cover = await contract.findCover(ctx.batchName, 0, farmer.keyHash);
@@ -243,6 +255,12 @@ export function Autoplay({ session, update, addActivity, changed, onWallets }: S
                       <li key={d}>{d}</li>
                     ))}
                   </ul>
+                )}
+                {st?.claim?.committee && <Committee claim={st.claim} satellite={<ClaimFieldView field={st.claim.field} activatedAt={run.startedAt ?? now} />} />}
+                {st?.lot && (
+                  <div className="tl__lot">
+                    <LotCard lot={st.lot} />
+                  </div>
                 )}
               </div>
             </li>

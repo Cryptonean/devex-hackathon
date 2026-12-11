@@ -7,6 +7,8 @@ import { demoWallet } from "./lib/wallets";
 import { Autoplay } from "./screens/Autoplay";
 import { Company } from "./screens/Company";
 import { Farmer } from "./screens/Farmer";
+import { Lots } from "./screens/Lots";
+import { Phone } from "./screens/Phone";
 import { Start } from "./screens/Start";
 
 export type Role = "company" | "farmer";
@@ -23,8 +25,10 @@ export type ScreenProps = {
 const TABS = [
   { id: "start", label: "Start" },
   { id: "demo", label: "Watch the demo" },
-  { id: "company", label: "Seed company" },
-  { id: "farmer", label: "Farmer" },
+  { id: "company", label: "Seed company", n: 1 },
+  { id: "farmer", label: "Farmer", n: 2 },
+  { id: "lots", label: "Seed lots" },
+  { id: "phone", label: "Phone" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
@@ -88,9 +92,9 @@ export function App() {
           <span className="netmark">Cardano preprod · test funds only</span>
         </div>
         <nav className="tabs" aria-label="Journey">
-          {TABS.map((t, i) => (
+          {TABS.map((t) => (
             <a key={t.id} href={`#${t.id}`} className="tab" aria-current={tab === t.id ? "page" : undefined}>
-              {i > 1 && <span className="tab__n">{i - 1}</span>}
+              {"n" in t && <span className="tab__n">{t.n}</span>}
               {t.label}
             </a>
           ))}
@@ -121,6 +125,8 @@ export function App() {
           />
         )}
         {tab === "farmer" && <Farmer {...props} initialLabel={labelForFarmer} />}
+        {tab === "lots" && <Lots />}
+        {tab === "phone" && <Phone />}
       </main>
       <footer className="colophon page">
         <p>

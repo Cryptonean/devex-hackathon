@@ -11,6 +11,8 @@ import {
 } from "devex-hackathon-off-chain";
 
 import type { ClaimResult, TapResult } from "./claim";
+import { canPay, quorumLine } from "./committee";
+import { type Lot, STATUS_LABEL } from "./lots";
 import type { RoleWallet } from "./wallets";
 
 // The one-click demo: the whole Seedproof journey with real preprod
@@ -29,6 +31,7 @@ export type StepId =
   | "transfer"
   | "claim"
   | "pay"
+  | "lot"
   | "weatherPaid"
   | "collect"
   | "expire"
@@ -44,6 +47,10 @@ export type StepState = {
   opensAt?: number;
   /** Anything the screen shows with the step (verifier reasons, amounts). */
   detail?: string[];
+  /** The verifier's answer, for the committee's votes. */
+  claim?: ClaimResult;
+  /** A seed lot's index. */
+  lot?: Lot;
 };
 
 /** A demo batch: windows short enough to finish in about five minutes. */
@@ -115,7 +122,11 @@ export type AutoplayDeps = {
   /** Optional steps, wired when their parts exist. */
   weatherIssue?: (ctx: AutoplayContext) => Promise<string | undefined>;
   weatherPaid?: (ctx: AutoplayContext) => Promise<string | undefined>;
+  /** The committee's rainfall readings for the weather window, as lines to show. */
+  weatherReadings?: (ctx: AutoplayContext) => Promise<string[]>;
   tryTransfer?: (ctx: AutoplayContext) => Promise<string>;
+  /** The demo seed lot's index, if the verifier has one. */
+  lotIndex?: () => Promise<Lot | undefined>;
 };
 
 /** What the run knows after its first steps: shared with the optional steps. */
@@ -131,7 +142,7 @@ export type AutoplayContext = {
   activatedAt?: number;
   /** The weather policies issued for the farmer's bags. */
   weatherRefs?: { txHash: string; outputIndex: number }[];
-  weatherWindowEnd?: number;
+  weatherWindow?: { area: string; windowStart: number; windowEnd: number };
 };
 
 export type AutoplayEvents = {
@@ -237,7 +248,8 @@ export async function runAutoplay(deps: AutoplayDeps, on: AutoplayEvents): Promi
       try {
         const hash = await deps.weatherIssue(ctx);
         weatherIssued = Boolean(hash);
-        step("weather", { status: hash ? "sent" : "skipped", txHash: hash, note: hash ? "Sent" : "Not available", detail: hash ? ["5 tUSD per bag if under 20 mm of rain falls in the farm's area"] : undefined });
+        const detail = ["5 tUSD per bag if under 20 mm of rain falls in the farm's area", "Paid when 2 of the 3 committee members each sign a reading under 20 mm"];
+        step("weather", { status: hash ? "sent" : "skipped", txHash: hash, note: hash ? "Sent" : "Not available", detail: hash ? detail : undefined });
         if (hash) included(hash, "weather");
       } catch (e) {
         on.step("weather", { status: "failed", note: `Skipped: ${e instanceof Error ? e.message : String(e)}` });
@@ -260,7 +272,7 @@ export async function runAutoplay(deps: AutoplayDeps, on: AutoplayEvents): Promi
         on.step("transfer", { status: "failed", note: `Could not check: ${e instanceof Error ? e.message : String(e)}` });
       }
     } else step("transfer", { status: "skipped" });
-    step("claim", { status: "running", note: "Sending a field photo to the verifier…" });
+    step("claim", { status: "running", note: "Sending a field photo to the committee…" });
     let verdict: ClaimResult | undefined;
     for (let attempt = 0; attempt < 5 && !verdict; attempt++) {
       try {
@@ -270,11 +282,14 @@ export async function runAutoplay(deps: AutoplayDeps, on: AutoplayEvents): Promi
         await deps.sleep(5_000);
       }
     }
-    if (!verdict || verdict.decision !== "approved" || !verdict.verdict || !verdict.validUntil) {
-      step("claim", { status: "failed", note: "Sent to manual review", detail: verdict?.reasons });
-      throw new Error("The verifier sent the claim to manual review, so the demo stops here.");
+    // The committee's cards replace the flat reasons when the answer has them.
+    const reasons = (v?: ClaimResult) => (v?.committee ? undefined : v?.reasons);
+    if (!verdict || !canPay(verdict, Date.now())) {
+      step("claim", { status: "failed", note: "Sent to manual review", detail: reasons(verdict), claim: verdict });
+      throw new Error("The committee sent the claim to manual review, so the demo stops here.");
     }
-    step("claim", { status: "done", note: "Approved and signed", detail: verdict.reasons });
+    const signed = verdict.committee ? quorumLine(verdict.committee, verdict.votes ?? []) : "Approved and signed";
+    step("claim", { status: "done", note: signed, detail: reasons(verdict), claim: verdict });
 
     // 8. Get paid: 12 tUSD now, 8 tUSD vesting.
     step("pay", { status: "running", note: "Paying from the company's deposit…" });
@@ -282,20 +297,42 @@ export async function runAutoplay(deps: AutoplayDeps, on: AutoplayEvents): Promi
       batchName,
       index: 0,
       evidence: verdict.evidence,
-      validUntil: verdict.validUntil,
-      verdict: verdict.verdict,
+      validUntil: verdict.validUntil!,
+      votes: verdict.votes!,
       farmerAddress: farmer.address,
     });
     await sendWithRetry(pay, farmer.wallet, { sleep: deps.sleep, landed: deps.landed });
-    step("pay", { status: "sent", txHash: pay.txHash, note: "Sent", detail: ["12 tUSD to the farmer now", "8 tUSD into vesting", "Cover token burned"] });
+    const paid = [`${verdict.votes!.length} committee signatures checked on chain`, "12 tUSD to the farmer now", "8 tUSD into vesting", "Cover token burned"];
+    step("pay", { status: "sent", txHash: pay.txHash, note: "Sent", detail: paid });
     await deps.waitForTx(pay.txHash, farmer.address);
-    step("pay", { status: "done", txHash: pay.txHash, note: "In a block", detail: ["12 tUSD to the farmer now", "8 tUSD into vesting", "Cover token burned"] });
+    step("pay", { status: "done", txHash: pay.txHash, note: "In a block", detail: paid });
+
+    // The whole seed lot, from satellites (optional, instant for the demo lot).
+    if (deps.lotIndex) {
+      step("lot", { status: "running", note: "Reading the demo seed lot's index…" });
+      try {
+        const lot = await deps.lotIndex();
+        if (!lot) step("lot", { status: "skipped", note: "No seed lot on this server" });
+        else {
+          const score = lot.score === null ? "no score yet" : `score ${lot.score} of 100`;
+          step("lot", { status: "done", note: `${STATUS_LABEL[lot.status]}: ${score}`, lot });
+        }
+      } catch (e) {
+        on.step("lot", { status: "failed", note: `Skipped: ${e instanceof Error ? e.message : String(e)}` });
+      }
+    } else step("lot", { status: "skipped", note: "Not available on this server" });
 
     // 9. The weather payout arrives by itself (the verifier's keeper pays it).
     if (deps.weatherPaid && weatherIssued) {
       step("weatherPaid", { status: "waiting", note: "Waiting for the rain window to end; the farmer does nothing…" });
       const hash = await deps.weatherPaid(ctx).catch(() => undefined);
-      step("weatherPaid", { status: hash ? "done" : "skipped", txHash: hash, note: hash ? "Paid automatically" : "No payout seen in time" });
+      const readings = await deps.weatherReadings?.(ctx).catch(() => undefined);
+      step("weatherPaid", {
+        status: hash ? "done" : "skipped",
+        txHash: hash,
+        note: hash ? "Paid automatically" : "No payout seen in time",
+        detail: readings?.length ? readings : undefined,
+      });
     } else step("weatherPaid", { status: "skipped", note: "Not available on this server" });
 
     // 10. Collect the vested part.
