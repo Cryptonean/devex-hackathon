@@ -9,6 +9,7 @@ import { requestTap } from "../lib/claim";
 import { fmtUnits, shortHash } from "../lib/format";
 import { connectBrowserWallet, createDemoWallets, demoWallet, listBrowserWallets } from "../lib/wallets";
 import { VerifyCover } from "../components/cip113/VerifyCover";
+import { CheckPayout } from "../components/MithrilProof";
 
 type Props = ScreenProps & { onWallets: (w: RoleWallets) => void; onDone: () => void };
 
@@ -208,6 +209,7 @@ export function Start({ session, update, addActivity, changed, wallets, onWallet
       </ol>
 
       <VerifyCover initial={wallets.farmer?.address} />
+      <CheckPayout />
     </div>
   );
 }

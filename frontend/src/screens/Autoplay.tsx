@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import type { RoleWallets, ScreenProps } from "../App";
 import { Committee } from "../components/Committee";
 import { LotCard } from "../components/LotCard";
+import { MithrilProof } from "../components/MithrilProof";
 import { ClaimFieldView } from "../components/SatelliteView";
 import { TxRef } from "../components/Step";
 import { type AutoplayContext, runAutoplay, sendWithRetry, type StepId, type StepState } from "../lib/autoplay";
@@ -47,6 +48,9 @@ const STEPS: { id: StepId; who: "Company" | "Farmer" | "Verifier" | "Anyone"; ti
   { id: "expire", who: "Farmer", title: "An unused cover expires", says: "Bag 2 was never claimed. When its window ends, its cover is burned and its ADA goes back to the farmer." },
   { id: "close", who: "Company", title: "The company takes back the rest", says: "Every window is over, so GreenSeed closes the batch and gets back what was not paid out." },
 ];
+
+/** Steps whose transaction pays the farmer: each gets a Mithril proof once in a block. */
+const PAYOUTS = new Set<StepId>(["pay", "weatherPaid"]);
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -262,6 +266,7 @@ export function Autoplay({ session, update, addActivity, changed, onWallets }: S
                     <LotCard lot={st.lot} />
                   </div>
                 )}
+                {PAYOUTS.has(s.id) && st?.status === "done" && st.txHash && <MithrilProof key={st.txHash} txHash={st.txHash} />}
               </div>
             </li>
           );

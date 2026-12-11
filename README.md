@@ -12,7 +12,7 @@ Cardano DevX Hackathon 2026 · Team **Cryptonean** · Contracts deployed on **pr
 | **Who pays** | Seed companies, per bag sold |
 | **How it earns** | A fixed protocol fee per bag, enforced on-chain |
 | **Built with** | cardano-init (Aiken, MeshJS, Yaci DevKit), ContractsLibrary Settings and Vesting, CIP-113 programmable tokens |
-| **Tests** | 312 contract tests, 84 off-chain, 206 verifier and 67 app tests, two devnet end-to-end tests, a preprod end-to-end run, and checks that each of 113 Seedproof and 32 weather contract rules is caught by a test |
+| **Tests** | 312 contract tests, 84 off-chain, 238 verifier and 73 app tests, two devnet end-to-end tests, a preprod end-to-end run, and checks that each of 113 Seedproof and 32 weather contract rules is caught by a test |
 
 **Contents:** [Try it](#try-it) · [Problem](#the-problem) · [How it works](#how-it-works) · [Committee](#the-verifier-committee) · [Seed-Lot Index](#the-seed-lot-index) · [Weather cover](#weather-cover) · [Phone access](#phone-access) · [Business](#the-business) · [Architecture](#architecture) · [Tools](#how-we-use-cardano-init-and-contractslibrary) · [Tests](#tests) · [Security](#security) · [If something goes wrong](#if-something-goes-wrong) · [Preprod](#preprod-deployment) · [Run it](#run-it) · [Third-party code](#third-party-code)
 
@@ -47,6 +47,7 @@ The first five transactions are chained in the mempool: each one spends outputs 
 - **Seed lots.** The **Seed lots** tab shows the Seed-Lot Index of the demo lots, with satellite images of each field.
 - **Your own wallet.** Connect a CIP-30 wallet (Lace, Eternl) on preprod for either role instead of the demo wallets. No wallet settings are needed: collateral is taken from the wallet's ordinary ADA.
 - **Lender check.** On the **Start** tab, paste a farmer's address to see the farmer's covers. No wallet needed.
+- **Prove a payout with Mithril.** On the **Start** tab, paste any payout's tx hash into **Check any payout**. Your own browser checks the Mithril certificate that Cardano stake pools signed, back to the preprod genesis key, so you trust neither our server, Demeter nor Cardanoscan. Preprod certifies a transaction about 35–45 minutes after it lands, and the check takes about a minute. The same button sits under each payout in the demo and on the Farmer tab.
 
 ## The problem
 
@@ -293,8 +294,8 @@ CIP-113 lets a token carry rules that the chain checks on every move. Most CIP-1
 | Contract tests for Seedproof and weather: one or more for each rule and for each way to break it, including the committee rule (2 votes pass, 1 fails, a repeated, out-of-order, unknown or out-of-range member fails, a signature without the tag fails) | [on-chain/validators/](on-chain/validators/), [on-chain/lib/](on-chain/lib/) | 312 |
 | Shared CBOR vectors, so TypeScript and Aiken encode datums the same way | `data.test.ts` and `vectors.test.ak` | part of the counts above and below |
 | Off-chain unit tests: bag codes, Merkle proofs, signatures, committee votes and member keys, datums, builder checks, CIP-113, vesting lookup, weather readings and builders, chain proxy allow-list | `off-chain/src/**/*.test.ts` | 84 (plus the 2 devnet tests below, skipped when no devnet runs) |
-| Verifier: committee votes and decision rule, verdict signatures, chain checks, field pin, photo, rain, NDVI, land cover and EXIF checks, Seed-Lot Index, satellite images, weather readings, keeper, phone menu, phone wallets, Telegram and Africa's Talking, tap kits and limits, HTTP API | `verifier/src/**/*.test.ts` | 206 |
-| App: bag labels, saved sessions, wallet network check, claim requests, committee votes, seed lots, satellite images, phone simulator, one-click demo steps, CIP-113 transfer check | `frontend/src/**/*.test.ts` | 67 |
+| Verifier: committee votes and decision rule, verdict signatures, chain checks, field pin, photo, rain, NDVI, land cover and EXIF checks, Seed-Lot Index, satellite images, weather readings, keeper, phone menu, phone wallets, Telegram and Africa's Talking, tap kits and limits, HTTP API | `verifier/src/**/*.test.ts` | 238 |
+| App: bag labels, saved sessions, wallet network check, claim requests, committee votes, seed lots, satellite images, phone simulator, one-click demo steps, Mithril payout proof, CIP-113 transfer check | `frontend/src/**/*.test.ts` | 73 |
 | Devnet end-to-end: CIP-113 core, settings, register, activate, refused reuse, refused cover transfer, pay with committee votes and vesting, farmer collects, expire, close | [off-chain/src/furrow/furrow.integration.test.ts](off-chain/src/furrow/furrow.integration.test.ts) | 1 full lifecycle |
 | Devnet weather test: issue policies, pay a dry one, refund a wet one | [off-chain/src/weather/weather.integration.test.ts](off-chain/src/weather/weather.integration.test.ts) | 1 |
 | Preprod end-to-end: the whole journey against the current deployment through the verifier (tap, register, activate, committee claim, pay, collect, expire, close) | [verifier/scripts/e2e-preprod.ts](verifier/scripts/e2e-preprod.ts) | run by hand, 12.5 minutes; links in [Preprod deployment](#preprod-deployment) |

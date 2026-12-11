@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 
 import type { ScreenProps } from "../App";
 import { CoverCard, type CoverView } from "../components/CoverCard";
-import { ActionButton, Step, useAction } from "../components/Step";
+import { MithrilProof } from "../components/MithrilProof";
+import { ActionButton, Step, TxRef, useAction } from "../components/Step";
 import { getContract, getProvider } from "../lib/chain";
 import { fmtCountdown, fmtTime, fmtUnits } from "../lib/format";
 import { decodeLabel } from "../lib/label";
@@ -79,7 +80,7 @@ export function Farmer(props: Props) {
   const [covers, setCovers] = useState<CoverView[] | string>();
   const [vestings, setVestings] = useState<Vesting[] | string>();
   const [tick, setTick] = useState(0);
-  const [notice, setNotice] = useState<string>();
+  const [notice, setNotice] = useState<{ text: string; payoutTx?: string }>();
   const samples = useSamples();
 
   useEffect(() => setText((t) => initialLabel || t), [initialLabel]);
@@ -134,11 +135,12 @@ export function Farmer(props: Props) {
     );
   }
 
-  const refresh = (n?: string) => {
-    setNotice(n);
+  const refresh = (text?: string, payoutTx?: string) => {
+    setNotice(text ? { text, payoutTx } : undefined);
     setTick((t) => t + 1);
     changed();
   };
+  const reload = () => refresh(notice?.text, notice?.payoutTx);
 
   const runActivate = () =>
     activate.run(async (stage) => {
@@ -169,9 +171,16 @@ export function Farmer(props: Props) {
       <p className="lede">Type the code from inside the bag to be covered. If the seed does not sprout, claim with a photo.</p>
       {notice && (
         <p className="notice" role="status">
-          {notice}
+          {notice.text}
+          {notice.payoutTx && (
+            <>
+              {" "}
+              Payout <TxRef hash={notice.payoutTx} />
+            </>
+          )}
         </p>
       )}
+      {notice?.payoutTx && <MithrilProof key={notice.payoutTx} txHash={notice.payoutTx} />}
 
       <Step n={1} title="Activate cover with the bag's label" done={activate.state.status === "done"}>
         <label className="field field--wide">
@@ -210,7 +219,7 @@ export function Farmer(props: Props) {
 
       <Step n={2} title="Your covers: claim, get paid, or expire" done={false}>
         <p className="small">
-          <button type="button" className="link" onClick={() => refresh(notice)}>
+          <button type="button" className="link" onClick={reload}>
             Refresh from the chain
           </button>
         </p>
@@ -218,7 +227,7 @@ export function Farmer(props: Props) {
         {typeof covers === "string" && (
           <div className="status status--error" role="alert">
             <p>{covers}</p>
-            <button type="button" className="btn btn--quiet" onClick={() => refresh(notice)}>
+            <button type="button" className="btn btn--quiet" onClick={reload}>
               Retry
             </button>
           </div>
@@ -237,7 +246,7 @@ export function Farmer(props: Props) {
         {typeof vestings === "string" && (
           <div className="status status--error" role="alert">
             <p>{vestings}</p>
-            <button type="button" className="btn btn--quiet" onClick={() => refresh(notice)}>
+            <button type="button" className="btn btn--quiet" onClick={reload}>
               Retry
             </button>
           </div>

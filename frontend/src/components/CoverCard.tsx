@@ -32,7 +32,8 @@ type Props = Pick<ScreenProps, "session" | "update" | "addActivity"> & {
   cover: CoverView;
   farmer: RoleWallet;
   samples: string[];
-  onChanged: (notice?: string) => void;
+  /** The paid cover's card goes away with this refresh, so the payout hash goes up with the notice. */
+  onChanged: (notice?: string, payoutTx?: string) => void;
 };
 
 function Verdict({ result, now, activatedAt }: { result: ClaimResult; now: number; activatedAt: number }) {
@@ -133,6 +134,7 @@ export function CoverCard({ cover, farmer, samples, session, update, addActivity
       onChanged(
         `Paid for bag ${cover.index + 1}: ${cover.upfront !== undefined ? fmtUnits(cover.upfront) : "the upfront part"} tUSD is in your wallet now` +
           (rest ? `, and ${fmtUnits(rest)} tUSD vests below.` : "."),
+        hash,
       );
       return hash;
     });
