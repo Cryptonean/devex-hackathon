@@ -2,6 +2,7 @@ use aiken/crypto.{Signature, VerificationKey, VerificationKeyHash}
 use cardano/address.{Address}
 use cardano/assets.{AssetName, PolicyId}
 use cardano/transaction.{OutputReference}
+use furrow/committee.{Vote}
 
 /// Datum of the contracts-library Settings UTxO this protocol reads. Settings
 /// requires a one-field constructor, so everything sits inside `params`.
@@ -16,8 +17,11 @@ pub type Params {
   fee_address: Address,
   stable_policy: PolicyId,
   stable_name: AssetName,
-  /// Key of the service that checks claim photos and signs verdicts.
-  verifier: VerificationKey,
+  /// Keys of the verifier committee, which checks claims and signs weather
+  /// readings. A vote's `member` indexes this list.
+  verifiers: List<VerificationKey>,
+  /// How many members must sign a claim or a weather reading.
+  quorum: Int,
 }
 
 /// One seed batch. Held in the UTxO that carries the batch token.
@@ -81,11 +85,11 @@ pub type SpendRedeemer {
     index: Int,
     /// Hash of the claim evidence (photos, model, rainfall), 32 bytes.
     evidence: ByteArray,
-    /// Last moment the verdict can be used (POSIX ms).
+    /// Last moment the votes can be used (POSIX ms).
     valid_until: Int,
-    /// The verifier's signature over
-    /// script hash ‖ cover name ‖ evidence ‖ valid_until (8 bytes).
-    verdict: Signature,
+    /// At least `quorum` committee members, in ascending order, each signing
+    /// `committee.claim_message` for this cover, evidence and valid_until.
+    votes: List<Vote>,
   }
   CloseBatch
 }
