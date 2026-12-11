@@ -266,6 +266,7 @@ export function activateCoverParts(c: Covers, a: ActivateCover): PartEntry[] {
         [c.coverPolicy + a.coverName]: 1n,
       },
       datum: { type: "inline", data: coverDatumData(a.datum) },
+      label: "cover",
     }),
     referenceInput({ utxo: c.core.refs.protocolParams }),
     referenceInput({ utxo: a.node }),

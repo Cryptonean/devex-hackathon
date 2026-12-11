@@ -7,10 +7,12 @@ import {
 } from "@contracts-library/meshjs";
 import {
   type BuiltTx,
+  type BuiltTxData,
   deserializeAddress,
   guard,
   type IFetcher,
   type ISubmitter,
+  metadata,
   mint,
   type NetworkInput,
   networkConfig,
@@ -21,9 +23,11 @@ import {
   resolveScriptHash,
   serializeAddressObj,
   spend,
+  toMeshUtxo,
   TxBuilder,
   type TxWallet,
   type UTxO,
+  type UtxoInput,
   validity,
 } from "@meshsdk/core";
 
@@ -85,8 +89,40 @@ import { readFurrowSettings } from "./settings.js";
 /** How long the builders make a transaction valid for. */
 const TTL_MS = 5 * 60_000;
 /** Activations record the end of their validity range as the activation
- * time, so keep it short. */
-const ACTIVATE_TTL_MS = 2 * 60_000;
+ * time, and vesting starts at the end of a payment's range: keep both short
+ * (a block comes every 20 s on average, so 90 s rarely runs out). */
+const ACTIVATE_TTL_MS = 90_000;
+const PAY_TTL_MS = 90_000;
+
+/** Metadata label for the farmer's field pin, written into the activation. */
+export const FIELD_METADATA_LABEL = 1863;
+
+/** A field location as written into an activation's metadata. */
+export type FieldPin = { lat: number; lon: number };
+
+/** The activation metadata for a field pin: strings with 5 decimals. */
+export function fieldMetadata(field: FieldPin): { seedproof: { field: [string, string] } } {
+  const ok = (v: number, max: number) => Number.isFinite(v) && Math.abs(v) <= max;
+  if (!ok(field.lat, 90) || !ok(field.lon, 180)) throw new Error("The field location is not a valid latitude and longitude");
+  return { seedproof: { field: [field.lat.toFixed(5), field.lon.toFixed(5)] } };
+}
+
+/**
+ * Building on transactions that are sent but not yet in a block (mempool
+ * chaining): `after` are those transactions, `payerUtxos` the payer's
+ * spendable UTxOs including their outputs (see Mesh's `utxosAfter`). The
+ * payer is then not read from the chain, so sign with the wallet explicitly:
+ * `built.sign({ signers: wallet })`.
+ */
+export type ChainOptions = {
+  after?: readonly BuiltTxData[];
+  payerUtxos?: readonly UtxoInput[];
+};
+
+/** A UTxO from the chain, or an output of a built transaction. */
+export type KnownUtxo = UTxO | UtxoInput;
+const meshUtxo = (u: KnownUtxo): UTxO =>
+  typeof u === "object" && "input" in u ? (u as UTxO) : toMeshUtxo(u as UtxoInput);
 /** After vesting ends, the farmer has this long before the company may recover. */
 export const RECOVERY_MS = 15_552_000_000;
 
@@ -221,6 +257,20 @@ export class FurrowContract {
     return pubKeyHash;
   }
 
+  /** The payer for a build: the wallet, or a snapshot of its UTxOs when chaining. */
+  private async build(parts: PartEntry[], opts: ChainOptions = {}): Promise<BuiltTx> {
+    const payer = opts.payerUtxos
+      ? { changeAddress: await this.changeAddress(), utxos: opts.payerUtxos }
+      : this.wallet;
+    return this.builder.build(parts, { payer, after: opts.after?.length ? opts.after : undefined });
+  }
+
+  private changeAddressCache?: string;
+  private async changeAddress(): Promise<string> {
+    this.changeAddressCache ??= (await this.builder.readPayer(this.wallet)).changeAddress;
+    return this.changeAddressCache;
+  }
+
   /** Throws unless the connected wallet holds `keyHash`'s key. */
   private async requireSigner(keyHash: string, who: string): Promise<void> {
     const { changeAddress } = await this.builder.readPayer(this.wallet);
@@ -253,7 +303,15 @@ export class FurrowContract {
     return utxos.find((u) => u.output.plutusData !== undefined);
   }
 
-  async findBatch(batchName: string): Promise<{ utxo: UTxO; datum: BatchDatum }> {
+  async findBatch(batchName: string, known?: KnownUtxo): Promise<{ utxo: UTxO; datum: BatchDatum }> {
+    if (known) {
+      const utxo = meshUtxo(known);
+      const unit = this.policyId + batchName.toLowerCase();
+      if (!utxo.output.plutusData || !utxo.output.amount.some((a) => a.unit === unit)) {
+        throw new Error(`That output is not batch ${batchName}`);
+      }
+      return { utxo, datum: decodeBatchDatum(utxo.output.plutusData) };
+    }
     const utxo = await this.holding(batchName);
     if (!utxo) throw new Error(`Batch ${batchName} not found (closed, or not registered yet)`);
     return { utxo, datum: decodeBatchDatum(utxo.output.plutusData!) };
@@ -264,15 +322,42 @@ export class FurrowContract {
     batchName: string,
     index: number,
     farmer: string,
+    known?: KnownUtxo,
   ): Promise<{ utxo: UTxO; datum: CoverDatum }> {
     assertHex("The farmer's key hash", farmer, 28);
     const unit = this.covers.coverPolicy + coverName(batchName, index);
+    if (known) {
+      const utxo = meshUtxo(known);
+      if (!utxo.output.plutusData || !utxo.output.amount.some((a) => a.unit === unit)) {
+        throw new Error(`That output is not the cover of bag ${index}`);
+      }
+      return { utxo, datum: decodeCoverDatum(utxo.output.plutusData) };
+    }
     const wallet = cip113Wallet(this.covers.core, farmer);
     const utxo = (await this.provider.fetchAddressUTxOs(wallet, unit)).find(
       (u) => u.output.plutusData !== undefined,
     );
     if (!utxo) throw new Error(`Bag ${index} has no active cover for this farmer`);
     return { utxo, datum: decodeCoverDatum(utxo.output.plutusData!) };
+  }
+
+  /** Every cover in `farmer`'s CIP-113 wallet, for this deployment. */
+  async coversOf(
+    farmer: string,
+  ): Promise<{ utxo: UTxO; datum: CoverDatum; coverName: string }[]> {
+    assertHex("The farmer's key hash", farmer, 28);
+    const utxos = await this.provider.fetchAddressUTxOs(cip113Wallet(this.covers.core, farmer));
+    const found: { utxo: UTxO; datum: CoverDatum; coverName: string }[] = [];
+    for (const utxo of utxos) {
+      const unit = utxo.output.amount.find((a) => a.unit.startsWith(this.covers.coverPolicy))?.unit;
+      if (!unit || !utxo.output.plutusData) continue;
+      found.push({
+        utxo,
+        datum: decodeCoverDatum(utxo.output.plutusData),
+        coverName: unit.slice(this.covers.coverPolicy.length),
+      });
+    }
+    return found;
   }
 
   /** The cover token's registry node, fetched fresh: an insert next to it moves it. */
@@ -294,13 +379,16 @@ export class FurrowContract {
   async registerBatch(
     codes: CodeTree,
     terms: BatchTerms,
+    opts: ChainOptions = {},
   ): Promise<{ built: BuiltTx; batchName: string }> {
     const { utxo: settingsUtxo, params } = await this.settings();
     if (params.paused) throw new Error("The protocol is paused: no new batches");
     assertTerms(terms, await chainTime(this.provider));
-    const { utxos, changeAddress } = await this.builder.readPayer(this.wallet);
-    const seed = utxos[0];
-    if (seed === undefined) throw new Error("No UTxOs found in wallet");
+    const utxos = opts.payerUtxos ?? (await this.builder.readPayer(this.wallet)).utxos;
+    const changeAddress = await this.changeAddress();
+    const first = utxos[0];
+    if (first === undefined) throw new Error("No UTxOs found in wallet");
+    const seed = meshUtxo(first).input;
     const company = FurrowContract.keyHashOf(changeAddress);
     const seedRef = { txHash: seed.txHash, outputIndex: seed.outputIndex };
     const batchName = nftNameFromRef(seedRef);
@@ -319,7 +407,7 @@ export class FurrowContract {
     const fee = params.feePerBag * bags;
 
     const parts: PartEntry[] = [
-      spend.pubKey({ utxo: seed, label: "seed" }),
+      spend.pubKey({ utxo: first, label: "seed" }),
       mint.plutus({
         script: this.script,
         redeemer: { data: registerBatchRedeemer(seedRef) },
@@ -346,7 +434,7 @@ export class FurrowContract {
         }),
       );
     }
-    const built = await this.builder.build(parts, { payer: this.wallet });
+    const built = await this.build(parts, opts);
     return { built, batchName };
   }
 
@@ -360,11 +448,15 @@ export class FurrowContract {
     code: string;
     proof: string[];
     farmer: string;
-  }): Promise<BuiltTx> {
+    /** The batch output when it is not on chain yet (chaining). */
+    batch?: KnownUtxo;
+    /** The farmer's field, written into the activation as public metadata. */
+    field?: FieldPin;
+  }, opts: ChainOptions = {}): Promise<BuiltTx> {
     const { batchName, index, farmer } = input;
     const { utxo: settingsUtxo, params } = await this.settings();
     if (params.paused) throw new Error("The protocol is paused: no activations");
-    const batch = await this.findBatch(batchName);
+    const batch = await this.findBatch(batchName, input.batch);
     if (index < 0 || index >= batch.datum.bagCount) throw new Error(`No bag ${index} in this batch`);
     if (isUsed(batch.datum.used, index)) {
       throw new Error("This code was already used: the bag may be fake");
@@ -389,8 +481,7 @@ export class FurrowContract {
       claimUntil: until + batch.datum.claimUntilMs,
     };
 
-    return this.builder.build(
-      [
+    const parts: PartEntry[] = [
         spend.plutus({
           utxo: batch.utxo,
           script: this.script,
@@ -416,9 +507,11 @@ export class FurrowContract {
           coverName: cover,
           datum: covered,
         }),
-      ],
-      { payer: this.wallet },
-    );
+    ];
+    if (input.field) {
+      parts.push(metadata({ metadataLabel: FIELD_METADATA_LABEL, value: fieldMetadata(input.field) }));
+    }
+    return this.build(parts, opts);
   }
 
   /**
@@ -436,13 +529,16 @@ export class FurrowContract {
     validUntil: number;
     verdict: string;
     farmerAddress: string;
-  }): Promise<BuiltTx> {
+    /** The batch and cover outputs when they are not on chain yet (chaining). */
+    batch?: KnownUtxo;
+    cover?: KnownUtxo;
+  }, opts: ChainOptions = {}): Promise<BuiltTx> {
     const { batchName, index, farmerAddress } = input;
     const { utxo: settingsUtxo, params } = await this.settings();
-    const batch = await this.findBatch(batchName);
+    const batch = await this.findBatch(batchName, input.batch);
     const farmer = deserializeAddress(farmerAddress).pubKeyHash;
     if (!farmer) throw new Error("The farmer's address has no payment key");
-    const cover = await this.findCover(batchName, index, farmer);
+    const cover = await this.findCover(batchName, index, farmer, input.cover);
     const b = batch.datum;
     const name = coverName(batchName, index);
     const message = verdictMessage(this.policyId, name, input.evidence, input.validUntil);
@@ -457,7 +553,7 @@ export class FurrowContract {
     if (from >= input.validUntil) throw new Error("This verdict has expired: ask the verifier for a new one");
     const until = slotStart(
       this.builder,
-      Math.min(from + TTL_MS, input.validUntil, cover.datum.claimUntil),
+      Math.min(from + PAY_TTL_MS, input.validUntil, cover.datum.claimUntil),
     );
     if (until <= from) throw new Error("Too little time left to submit: try again with a new verdict");
 
@@ -520,19 +616,23 @@ export class FurrowContract {
         ...lockParts({ datum: terms, networkId: this.networkId, minUtxoLovelace: 2_000_000n }),
       );
     }
-    return this.builder.build(parts, { payer: this.wallet });
+    return this.build(parts, opts);
   }
 
   /**
    * After the claim window, the farmer burns an unclaimed cover and takes
    * back its ada. The connected wallet must be the farmer's.
    */
-  async expireCover(batchName: string, index: number): Promise<BuiltTx> {
-    const { changeAddress } = await this.builder.readPayer(this.wallet);
-    const farmer = FurrowContract.keyHashOf(changeAddress);
-    const cover = await this.findCover(batchName, index, farmer);
+  async expireCover(
+    batchName: string,
+    index: number,
+    known: { cover?: KnownUtxo } = {},
+    opts: ChainOptions = {},
+  ): Promise<BuiltTx> {
+    const farmer = FurrowContract.keyHashOf(await this.changeAddress());
+    const cover = await this.findCover(batchName, index, farmer, known.cover);
     await this.requireAfter(cover.datum.claimUntil, "A cover can be expired");
-    return this.builder.build(
+    return this.build(
       expireCoverParts(this.covers, {
         node: await this.coverNode(),
         cover: cover.utxo,
@@ -540,19 +640,23 @@ export class FurrowContract {
         farmer,
         validFrom: cover.datum.claimUntil + 1,
       }),
-      { payer: this.wallet },
+      opts,
     );
   }
 
   /** After every claim window, the company takes back what is left. */
-  async closeBatch(batchName: string): Promise<BuiltTx> {
-    const batch = await this.findBatch(batchName);
+  async closeBatch(
+    batchName: string,
+    known: { batch?: KnownUtxo } = {},
+    opts: ChainOptions = {},
+  ): Promise<BuiltTx> {
+    const batch = await this.findBatch(batchName, known.batch);
     await this.requireSigner(batch.datum.company, "seed company");
     await this.requireAfter(
       batch.datum.sellBy + batch.datum.claimUntilMs,
       "A batch can be closed",
     );
-    return this.builder.build(
+    return this.build(
       [
         spend.plutus({
           utxo: batch.utxo,
@@ -568,7 +672,7 @@ export class FurrowContract {
         guard.pubKey({ keyHash: batch.datum.company }),
         validity({ from: batch.datum.sellBy + batch.datum.claimUntilMs + 1 }),
       ],
-      { payer: this.wallet },
+      opts,
     );
   }
 }
