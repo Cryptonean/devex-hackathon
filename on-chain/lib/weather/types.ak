@@ -1,5 +1,5 @@
 //// Weather cover: one fully funded policy UTxO per covered farmer and area.
-//// The rainfall oracle is the Furrow verifier key held in Settings.
+//// The rainfall oracle is the Furrow verifier committee held in Settings.
 
 use aiken/builtin
 use aiken/crypto.{ScriptHash, Signature, VerificationKeyHash, blake2b_256}
@@ -21,11 +21,21 @@ pub type WeatherPolicy {
   company: VerificationKeyHash,
 }
 
+/// One committee member's rainfall over a policy's window (tenths of mm),
+/// signed with that member's key over `reading_message`.
+pub type Reading {
+  member: Int,
+  rainfall: Int,
+  signature: Signature,
+}
+
 pub type WeatherRedeemer {
-  /// A signed reading below the threshold: pay the farmer. Anyone may submit.
-  Payout { rainfall: Int, signature: Signature }
-  /// A signed reading at or above the threshold: the company takes it back.
-  Refund { rainfall: Int, signature: Signature }
+  /// At least `quorum` readings, all below the threshold: pay the farmer.
+  /// Anyone may submit.
+  Payout { readings: List<Reading> }
+  /// At least `quorum` readings, all at or above the threshold: the company
+  /// takes it back.
+  Refund { readings: List<Reading> }
   /// No reading needed long after the window: the company takes it back.
   RefundAfterTimeout
 }

@@ -5,7 +5,7 @@
 use aiken/cbor
 use helpers.{mock_output_reference}
 use weather/testkit.{
-  area, dry, dry_signature, policy, weather_hash, wet, wet_signature, window_end,
+  area, dry, dry_readings, policy, weather_hash, wet_readings, window_end,
   window_start,
 }
 use weather/types.{
@@ -34,22 +34,16 @@ test output_reference_encoding() {
 }
 
 test redeemer_encodings() {
-  let payout: WeatherRedeemer = Payout {
-    rainfall: dry,
-    signature: dry_signature,
-  }
-  let refund: WeatherRedeemer = Refund {
-    rainfall: wet,
-    signature: wet_signature,
-  }
+  let payout: WeatherRedeemer = Payout { readings: dry_readings() }
+  let refund: WeatherRedeemer = Refund { readings: wet_readings() }
   let timeout: WeatherRedeemer = RefundAfterTimeout
   and {
     decodes_to(
-      #"d8799f1878584001e36b728399b3195ed657baaa6b08375c9b3455102743d9713c566424faae281b09c64ea404a46a785ed41f02a1a9aefac3f5328f179b8da9fb9e7d9287160fff",
+      #"d8799f9fd8799f001878584001e36b728399b3195ed657baaa6b08375c9b3455102743d9713c566424faae281b09c64ea404a46a785ed41f02a1a9aefac3f5328f179b8da9fb9e7d9287160fffd8799f01185f584094097bd00f301f5ee973e66127fbaf059d95e6dbe48820e4bba2745924394b83d5984694e570c33d96053e086d176c1879ab79b40b0da266735367e86050120effffff",
       payout,
     ),
     decodes_to(
-      #"d87a9f1901c25840dc490aaaba574b328900d5ee51e45a6582c70153eaa98fb1ebc8e793a496dec7aecb192d5041e04e88bacdf10573cbe35d1c72588825543ee608307354b95605ff",
+      #"d87a9f9fd8799f001901c25840dc490aaaba574b328900d5ee51e45a6582c70153eaa98fb1ebc8e793a496dec7aecb192d5041e04e88bacdf10573cbe35d1c72588825543ee608307354b95605ffd8799f011901e05840061a3d51b015232c9ee666a792a3546c58cc939b9390021cb943aea231c16a9aff21e8b57491556fbc03b1fbc960be3e2c2a40222d9891100c55e7f0e8689f03ffffff",
       refund,
     ),
     decodes_to(#"d87b80", timeout),

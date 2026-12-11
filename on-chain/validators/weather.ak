@@ -1,7 +1,5 @@
 use aiken/collection/list
-use aiken/crypto.{
-  ScriptHash, Signature, VerificationKey, verify_ed25519_signature,
-}
+use aiken/crypto.{ScriptHash, verify_ed25519_signature}
 use aiken/interval
 use cardano/address.{Script}
 use cardano/assets.{
@@ -11,18 +9,22 @@ use cardano/transaction.{
   InlineDatum, Input, NoDatum, Output, OutputReference, Transaction, placeholder,
 }
 use contracts_library/settings/utils.{get_settings_datum}
+use furrow/committee
 use furrow/state.{FurrowSettings, Params}
-use furrow/testkit.{between, params, settings_input} as furrow_testkit
+use furrow/testkit.{
+  bag_key_0, bag_key_1, bag_key_8, between, params, settings_input,
+} as furrow_testkit
 use helpers.{
   mock_output_reference, test_settings_policy, test_settings_token_name,
 }
 use weather/testkit.{
-  company, dry, dry_other_script_signature, dry_signature, exact_signature,
-  farmer, other_hash, payout, policy, sixty_days, stranger, threshold, usd,
-  usd_policy, weather_hash, wet, wet_signature, window_end,
+  company, dry, dry_by_0, dry_by_1, dry_by_2, dry_other_script_signature,
+  dry_other_script_signature_1, dry_readings, dry_signature, exact_readings,
+  farmer, other_hash, payout, policy, sixty_days, stranger, usd, usd_policy,
+  weather_hash, wet_by_0, wet_by_1, wet_readings, window_end,
 }
 use weather/types.{
-  Payout, Refund, RefundAfterTimeout, WeatherPolicy, WeatherRedeemer,
+  Payout, Reading, Refund, RefundAfterTimeout, WeatherPolicy, WeatherRedeemer,
   reading_message,
 }
 
@@ -31,7 +33,9 @@ use weather/types.{
 const refund_timeout_ms = 5_184_000_000
 
 // Weather cover. Each policy is its own fully funded UTxO at this script. The
-// rainfall oracle is the Furrow verifier key in Settings (a reference input).
+// rainfall oracle is the Furrow verifier committee in Settings (a reference
+// input): at least `quorum` members must each sign their own rainfall figure,
+// and every figure must be on the same side of the threshold.
 // Pause does not apply: a pause must not stop a farmer's payout.
 validator weather(settings_policy: PolicyId, settings_name: AssetName) {
   spend(
@@ -44,19 +48,18 @@ validator weather(settings_policy: PolicyId, settings_name: AssetName) {
     expect Some(input) = transaction.find_input(tx.inputs, own_ref)
     expect Script(own_hash) = input.output.address.payment_credential
     when redeemer is {
-      Payout { rainfall, signature } -> {
+      Payout { readings } -> {
         // Each payout output names the policy it pays, so one output cannot
         // pay two policies spent in the same transaction.
         let tag: Data = own_ref
         and {
-          rainfall < policy.threshold,
+          list.all(readings, fn(r) { r.rainfall < policy.threshold }),
           interval.is_entirely_after(tx.validity_range, policy.window_end),
           signed(
             oracle(tx, settings_policy, settings_name),
             own_hash,
             policy,
-            rainfall,
-            signature,
+            readings,
           ),
           list.any(
             tx.outputs,
@@ -78,15 +81,14 @@ validator weather(settings_policy: PolicyId, settings_name: AssetName) {
           ),
         }
       }
-      Refund { rainfall, signature } -> and {
+      Refund { readings } -> and {
           list.has(tx.extra_signatories, policy.company),
-          rainfall >= policy.threshold,
+          list.all(readings, fn(r) { r.rainfall >= policy.threshold }),
           signed(
             oracle(tx, settings_policy, settings_name),
             own_hash,
             policy,
-            rainfall,
-            signature,
+            readings,
           ),
         }
       RefundAfterTimeout -> and {
@@ -104,34 +106,43 @@ validator weather(settings_policy: PolicyId, settings_name: AssetName) {
   }
 }
 
-/// The oracle's key: the verifier in the Furrow Settings datum.
+/// The oracle: the verifier committee in the Furrow Settings datum.
 fn oracle(
   tx: Transaction,
   settings_policy: PolicyId,
   settings_name: AssetName,
-) -> VerificationKey {
+) -> Params {
   let datum = get_settings_datum(tx, settings_policy, settings_name)
   expect settings: FurrowSettings = datum.current
-  settings.params.verifier
+  settings.params
 }
 
+/// At least `quorum` members, in ascending order, each signed their own
+/// reading for this policy's area and window.
 fn signed(
-  key: VerificationKey,
+  settings: Params,
   script_hash: ScriptHash,
   policy: WeatherPolicy,
-  rainfall: Int,
-  signature: Signature,
+  readings: List<Reading>,
 ) -> Bool {
-  verify_ed25519_signature(
-    key,
-    reading_message(
-      script_hash,
-      policy.area,
-      policy.window_start,
-      policy.window_end,
-      rainfall,
-    ),
-    signature,
+  committee.signed_by_quorum(
+    settings.verifiers,
+    settings.quorum,
+    readings,
+    fn(r) { r.member },
+    fn(key, r: Reading) {
+      verify_ed25519_signature(
+        key,
+        reading_message(
+          script_hash,
+          policy.area,
+          policy.window_start,
+          policy.window_end,
+          r.rainfall,
+        ),
+        r.signature,
+      )
+    },
   )
 }
 
@@ -215,11 +226,24 @@ fn run(p: WeatherPolicy, redeemer: WeatherRedeemer, tx: Transaction) -> Bool {
 }
 
 fn dry_payout() -> WeatherRedeemer {
-  Payout { rainfall: dry, signature: dry_signature }
+  Payout { readings: dry_readings() }
 }
 
 fn wet_refund() -> WeatherRedeemer {
-  Refund { rainfall: wet, signature: wet_signature }
+  Refund { readings: wet_readings() }
+}
+
+/// A payout to the farmer against `readings`.
+fn payout_with(readings: List<Reading>) -> Bool {
+  run(policy(), Payout { readings }, payout_tx([farmer_output()]))
+}
+
+fn refund_with(readings: List<Reading>) -> Bool {
+  run(policy(), Refund { readings }, refund_tx())
+}
+
+fn with_params(tx: Transaction, p: Params) -> Transaction {
+  Transaction { ..tx, reference_inputs: [settings_input(p)] }
 }
 
 fn refund_tx() -> Transaction {
@@ -293,19 +317,13 @@ test payout_two_policies_for_one_farmer_with_two_tagged_outputs() {
 }
 
 test payout_fails_with_a_bad_signature() fail {
-  run(
-    policy(),
-    Payout { rainfall: dry, signature: wet_signature },
-    payout_tx([farmer_output()]),
+  payout_with(
+    [Reading { ..dry_by_0(), signature: wet_by_0().signature }, dry_by_1()],
   )
 }
 
 test payout_fails_when_rainfall_is_changed() fail {
-  run(
-    policy(),
-    Payout { rainfall: dry - 1, signature: dry_signature },
-    payout_tx([farmer_output()]),
-  )
+  payout_with([Reading { ..dry_by_0(), rainfall: dry - 1 }, dry_by_1()])
 }
 
 test payout_fails_for_another_area() fail {
@@ -333,19 +351,11 @@ test payout_fails_for_another_window_end() fail {
 }
 
 test payout_fails_at_the_threshold() fail {
-  run(
-    policy(),
-    Payout { rainfall: threshold, signature: exact_signature },
-    payout_tx([farmer_output()]),
-  )
+  payout_with(exact_readings())
 }
 
 test payout_fails_above_the_threshold() fail {
-  run(
-    policy(),
-    Payout { rainfall: wet, signature: wet_signature },
-    payout_tx([farmer_output()]),
-  )
+  payout_with(wet_readings())
 }
 
 test payout_fails_when_the_range_starts_at_window_end() fail {
@@ -499,11 +509,12 @@ test payout_fails_with_one_output_for_two_policies() fail {
   )
 }
 
-test payout_fails_with_a_reading_for_another_script() fail {
-  run(
-    policy(),
-    Payout { rainfall: dry, signature: dry_other_script_signature },
-    payout_tx([farmer_output()]),
+test payout_fails_with_readings_for_another_script() fail {
+  payout_with(
+    [
+      Reading { ..dry_by_0(), signature: dry_other_script_signature },
+      Reading { ..dry_by_1(), signature: dry_other_script_signature_1 },
+    ],
   )
 }
 
@@ -519,22 +530,73 @@ test payout_fails_for_the_same_policy_at_another_script() fail {
   run(policy(), dry_payout(), tx)
 }
 
-test payout_fails_with_a_reading_signed_by_another_key() fail {
-  let tx = payout_tx([farmer_output()])
+test payout_fails_with_readings_signed_by_another_committee() fail {
   run(
     policy(),
     dry_payout(),
-    Transaction {
-      ..tx,
-      reference_inputs: [
-        settings_input(
-          Params {
-            ..params(),
-            verifier: #"8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
-          },
-        ),
-      ],
-    },
+    with_params(
+      payout_tx([farmer_output()]),
+      Params { ..params(), verifiers: [bag_key_0, bag_key_1, bag_key_8] },
+    ),
+  )
+}
+
+// ---- the committee rule for readings
+
+test payout_with_readings_from_members_0_and_2() {
+  payout_with([dry_by_0(), dry_by_2()])
+}
+
+test payout_with_readings_from_all_three_members() {
+  payout_with([dry_by_0(), dry_by_1(), dry_by_2()])
+}
+
+test payout_fails_with_one_reading() fail {
+  payout_with([dry_by_0()])
+}
+
+test payout_fails_with_one_dry_and_one_wet_reading() fail {
+  payout_with([dry_by_0(), wet_by_1()])
+}
+
+test payout_fails_with_two_readings_from_the_same_member() fail {
+  payout_with([dry_by_0(), dry_by_0()])
+}
+
+test payout_fails_with_readings_out_of_order() fail {
+  payout_with([dry_by_1(), dry_by_0()])
+}
+
+test payout_fails_with_a_reading_from_outside_the_committee() fail {
+  payout_with([dry_by_0(), dry_by_1(), Reading { ..dry_by_2(), member: 3 }])
+}
+
+test payout_fails_with_a_negative_member() fail {
+  payout_with([Reading { ..dry_by_2(), member: -1 }, dry_by_0(), dry_by_1()])
+}
+
+/// The quorum comes from Settings.
+test payout_with_one_reading_when_settings_ask_for_one() {
+  run(
+    policy(),
+    Payout { readings: [dry_by_1()] },
+    with_params(payout_tx([farmer_output()]), Params { ..params(), quorum: 1 }),
+  )
+}
+
+test payout_fails_when_settings_ask_for_three_readings() fail {
+  run(
+    policy(),
+    dry_payout(),
+    with_params(payout_tx([farmer_output()]), Params { ..params(), quorum: 3 }),
+  )
+}
+
+test payout_fails_without_readings_when_settings_ask_for_none() fail {
+  run(
+    policy(),
+    Payout { readings: [] },
+    with_params(payout_tx([farmer_output()]), Params { ..params(), quorum: 0 }),
   )
 }
 
@@ -561,11 +623,7 @@ test refund_on_a_wet_window() {
 }
 
 test refund_at_exactly_the_threshold() {
-  run(
-    policy(),
-    Refund { rainfall: threshold, signature: exact_signature },
-    refund_tx(),
-  )
+  refund_with(exact_readings())
 }
 
 test refund_fails_without_the_company_signature() fail {
@@ -579,15 +637,23 @@ test refund_fails_when_signed_by_the_farmer() fail {
 }
 
 test refund_fails_on_a_dry_window() fail {
-  run(policy(), Refund { rainfall: dry, signature: dry_signature }, refund_tx())
+  refund_with(dry_readings())
 }
 
 test refund_fails_with_a_bad_signature() fail {
-  run(
-    policy(),
-    Refund { rainfall: wet, signature: exact_signature },
-    refund_tx(),
-  )
+  refund_with([Reading { ..wet_by_0(), signature: dry_signature }, wet_by_1()])
+}
+
+test refund_fails_with_one_reading() fail {
+  refund_with([wet_by_0()])
+}
+
+test refund_fails_with_one_wet_and_one_dry_reading() fail {
+  refund_with([wet_by_0(), dry_by_1()])
+}
+
+test refund_fails_with_two_readings_from_the_same_member() fail {
+  refund_with([wet_by_0(), wet_by_0()])
 }
 
 test refund_fails_for_another_area() fail {
