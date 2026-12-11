@@ -1,4 +1,4 @@
-import { serializeData, stringToHex } from "@meshsdk/core";
+import { deserializeDatum, serializeData, stringToHex } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
 import { leafHash, nodeHash } from "./codes.js";
@@ -18,7 +18,12 @@ const PARAMS: d.FurrowParams = {
   feeAddress: { payment: { kind: "key", hash: "dd".repeat(28) } },
   stablePolicy: "33".repeat(28),
   stableName: USDT,
-  verifier: "6e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf1",
+  verifiers: [
+    "6e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf1",
+    "8a875fff1eb38451577acd5afee405456568dd7c89e090863a0557bc7af49f17",
+    "ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c",
+  ],
+  quorum: 2,
 };
 const BATCH: d.BatchDatum = {
   company: "cc".repeat(28),
@@ -44,8 +49,10 @@ const COVER: d.CoverDatum = {
 const cbor = (data: unknown) => serializeData(data as never);
 
 describe("Plutus data matches the on-chain vectors", () => {
-  it("encodes settings", () => {
-    expect(cbor(d.furrowSettingsData(PARAMS))).toBe("d8799fd8799fd8798005d8799fd8799f581cddddddddddddddddddddddddddddddddddddddddddddddddddddddddffd87a80ff581c33333333333333333333333333333333333333333333333333333333445553445458206e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf1ffff");
+  it("encodes and decodes settings with the verifier committee", () => {
+    const bytes = cbor(d.furrowSettingsData(PARAMS));
+    expect(bytes).toBe("d8799fd8799fd8798005d8799fd8799f581cddddddddddddddddddddddddddddddddddddddddddddddddddddddddffd87a80ff581c3333333333333333333333333333333333333333333333333333333344555344549f58206e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf158208a875fff1eb38451577acd5afee405456568dd7c89e090863a0557bc7af49f175820ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22cff02ffff");
+    expect(d.decodeFurrowParams(deserializeDatum(bytes))).toEqual(PARAMS);
   });
 
   it("encodes an address with a stake key", () => {
@@ -93,11 +100,21 @@ describe("Plutus data matches the on-chain vectors", () => {
           index: 0,
           evidence: "ee".repeat(32),
           validUntil: 1_300_000,
-          verdict:
-            "624d018ddc64f13a6e6ed26c273e7f37ac58fbb3348675a8a35b04ff4dcbae37ae3dad375fd7d570a01dd98f31ab54f7ba7f78072bb0f78690f1f8a229d05303",
+          votes: [
+            {
+              member: 0,
+              signature:
+                "dce99671687661d3d32570d296728f1e5b822b565a810a28ac46a06b563ef92e58f2ecf4a4c5bbba3ee54423779c33968266b0777d81588f7eb2bb1e6d90690c",
+            },
+            {
+              member: 1,
+              signature:
+                "cafd6e2135d37b5078ae05624eae436963d538060ecfd04568fc1d76b2b115c9cff617c5c3fb2cff490c599bfe2711b30604cc2f3f4b0d58f64ecd0446a8aa09",
+            },
+          ],
         }),
       ),
-    ).toBe("d87a9f005820eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1a0013d6205840624d018ddc64f13a6e6ed26c273e7f37ac58fbb3348675a8a35b04ff4dcbae37ae3dad375fd7d570a01dd98f31ab54f7ba7f78072bb0f78690f1f8a229d05303ff");
+    ).toBe("d87a9f005820eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1a0013d6209fd8799f005840dce99671687661d3d32570d296728f1e5b822b565a810a28ac46a06b563ef92e58f2ecf4a4c5bbba3ee54423779c33968266b0777d81588f7eb2bb1e6d90690cffd8799f015840cafd6e2135d37b5078ae05624eae436963d538060ecfd04568fc1d76b2b115c9cff617c5c3fb2cff490c599bfe2711b30604cc2f3f4b0d58f64ecd0446a8aa09ffffff");
     expect(cbor(d.closeBatchRedeemer())).toBe("d87b80");
     expect(cbor(coverLogic.registerCovers())).toBe("d87980");
     expect(cbor(coverLogic.followBatch())).toBe("d87a80");

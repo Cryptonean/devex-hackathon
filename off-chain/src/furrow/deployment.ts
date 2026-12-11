@@ -21,8 +21,8 @@ export type DeploymentRecord = {
     config: CoreConfig;
     refs: { protocolParams: OneShot; cborHex: OneShot; upgradeConfig: OneShot };
   };
-  /** The Settings instance holding `FurrowSettings`. */
-  settings?: { deployment: SettingsDeployment; ref: SettingsRef; verifier: string };
+  /** The Settings instance holding `FurrowSettings`, with its verifier committee. */
+  settings?: { deployment: SettingsDeployment; ref: SettingsRef; verifiers: string[]; quorum: number };
   /** Furrow's reference script and cover token, from `setupFurrowCovers`. */
   covers?: { furrowRef: OneShot; coverPolicy: string; vestingHash: string };
   /** Summary for the README: script hashes and addresses. */

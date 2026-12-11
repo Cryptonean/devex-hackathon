@@ -206,7 +206,11 @@ export function activationMessage(policyId: string, batchName: string, farmer: s
   return policyId + batchName + farmer;
 }
 
-/** What the verifier signs: script hash ‖ cover name ‖ evidence ‖ valid_until (8 bytes). */
+/** "seedproof/claim/v1" as hex: the tag every claim verdict starts with. */
+export const CLAIM_DOMAIN_HEX = toHex(new TextEncoder().encode("seedproof/claim/v1"));
+
+/** What each committee member signs to approve a claim:
+ * "seedproof/claim/v1" ‖ script hash ‖ cover name ‖ evidence ‖ valid_until (8 bytes). */
 export function verdictMessage(
   policyId: string,
   cover: string,
@@ -217,5 +221,44 @@ export function verdictMessage(
     throw new Error("valid_until must be a non-negative whole number of milliseconds");
   }
   assertHex("Evidence", evidence, 32);
-  return policyId + cover + evidence + validUntil.toString(16).padStart(16, "0");
+  return CLAIM_DOMAIN_HEX + policyId + cover + evidence + validUntil.toString(16).padStart(16, "0");
 }
+
+// ---- verifier committee (on-chain/lib/furrow/committee.ak)
+
+/** One committee member's signature. `member` indexes the Settings `verifiers`. */
+export type Vote = { member: number; signature: string };
+
+/** The signing seed of committee member `member`: blake2b-256(seed ‖ member as 1 byte), hex.
+ * Deploy and the verifier derive the same keys from one secret seed. */
+export function memberSeed(seed: string, member: number): string {
+  assertHex("A verifier seed", seed, 32);
+  if (!Number.isInteger(member) || member < 0 || member > 255) {
+    throw new Error("A committee member is a whole number from 0 to 255");
+  }
+  return blake2b256(seed + member.toString(16).padStart(2, "0"));
+}
+
+/** The contract's committee rule: at least `quorum` (and at least 1) votes,
+ * members strictly ascending, each a valid signature by `keys[member]` of
+ * `message(vote)`. */
+export async function quorumSigned<V extends Vote>(
+  keys: readonly string[],
+  quorum: number,
+  votes: readonly V[],
+  message: (vote: V) => string,
+): Promise<boolean> {
+  if (quorum < 1 || votes.length < quorum) return false;
+  let previous = -1;
+  for (const vote of votes) {
+    const key = keys[vote.member];
+    if (!Number.isInteger(vote.member) || vote.member <= previous || key === undefined) return false;
+    if (!(await verifySignature(key, message(vote), vote.signature))) return false;
+    previous = vote.member;
+  }
+  return true;
+}
+
+/** Votes in ascending member order, as the contract wants them. */
+export const byMember = <V extends Vote>(votes: readonly V[]): V[] =>
+  [...votes].sort((a, b) => a.member - b.member);

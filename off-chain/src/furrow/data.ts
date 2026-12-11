@@ -1,6 +1,6 @@
 import type { VestingDatum } from "@contracts-library/meshjs";
 
-import { assertHex } from "./codes.js";
+import { assertHex, type Vote } from "./codes.js";
 import {
   type Data,
   deserializeDatum,
@@ -45,8 +45,10 @@ export type FurrowParams = {
   stablePolicy: string;
   /** Hex asset name. */
   stableName: string;
-  /** Ed25519 public key of the claim verifier. */
-  verifier: string;
+  /** Ed25519 public keys of the verifier committee; a vote's `member` indexes this list. */
+  verifiers: string[];
+  /** How many members must sign a claim verdict or a weather reading. */
+  quorum: number;
 };
 
 /** `FurrowSettings { params: Params }`: Settings only accepts a one-field record. */
@@ -56,7 +58,15 @@ export function furrowSettingsData(p: FurrowParams): Data {
   if (!/^([0-9a-fA-F]{2}){1,32}$/.test(p.stableName)) {
     throw new Error("The stablecoin name must be 1 to 32 bytes of hex");
   }
-  assertHex("The verifier key", p.verifier, 32);
+  if (p.verifiers.length === 0) throw new Error("The committee needs at least one verifier key");
+  p.verifiers.forEach((key, i) => assertHex(`Verifier key ${i}`, key, 32));
+  // One key listed twice would let one signer count twice.
+  if (new Set(p.verifiers.map((k) => k.toLowerCase())).size !== p.verifiers.length) {
+    throw new Error("Each verifier key may appear only once");
+  }
+  if (!Number.isInteger(p.quorum) || p.quorum < 1 || p.quorum > p.verifiers.length) {
+    throw new Error(`The quorum must be 1 to ${p.verifiers.length}`);
+  }
   return mConStr0([
     mConStr0([
       bool(p.paused),
@@ -64,7 +74,8 @@ export function furrowSettingsData(p: FurrowParams): Data {
       addressData(p.feeAddress),
       p.stablePolicy,
       p.stableName,
-      p.verifier,
+      p.verifiers,
+      p.quorum,
     ]),
   ]);
 }
@@ -134,13 +145,16 @@ export function activateRedeemer(a: {
   return mConStr0([a.index, a.bagKey, a.proof, a.farmer, a.signature]);
 }
 
+/** A committee vote: `Vote { member, signature }`. */
+export const voteData = (v: Vote): Data => mConStr0([v.member, v.signature]);
+
 export function payRedeemer(p: {
   index: number;
   evidence: string;
   validUntil: number;
-  verdict: string;
+  votes: Vote[];
 }): Data {
-  return mConStr1([p.index, p.evidence, p.validUntil, p.verdict]);
+  return mConStr1([p.index, p.evidence, p.validUntil, p.votes.map(voteData)]);
 }
 
 export const closeBatchRedeemer = (): Data => mConStr2([]);
@@ -257,16 +271,18 @@ export function decodeAddress(j: Json): PlutusAddress {
 /** Decode the `FurrowSettings` value (JSON), e.g. a Settings datum's `current`. */
 export function decodeFurrowParams(value: Json): FurrowParams {
   const [params] = constr(value, 0, 1);
-  const f = constr(params, 0, 6);
+  const f = constr(params, 0, 7);
   const paused = Number(f[0].constructor);
   if (paused !== 0 && paused !== 1) throw new Error("Unexpected datum shape");
+  if (!Array.isArray(f[5].list)) throw new Error("Expected a list of verifier keys");
   return {
     paused: paused === 1,
     feePerBag: int(f[1]),
     feeAddress: decodeAddress(f[2]),
     stablePolicy: bytes(f[3]),
     stableName: bytes(f[4]),
-    verifier: bytes(f[5]),
+    verifiers: f[5].list.map(bytes),
+    quorum: Number(int(f[6])),
   };
 }
 

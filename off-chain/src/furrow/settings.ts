@@ -26,9 +26,10 @@ import {
 } from "../settings.js";
 import { decodeFurrowSettingsDatum, type FurrowParams, furrowSettingsData } from "./data.js";
 
-// The Furrow protocol settings (fee, fee address, stablecoin, verifier key,
-// pause) in a contracts-library Settings instance. Changes are proposed, then
-// applied after the instance's delay. No Node-only imports.
+// The Furrow protocol settings (fee, fee address, stablecoin, verifier
+// committee keys and quorum, pause) in a contracts-library Settings instance.
+// Changes are proposed, then applied after the instance's delay. No Node-only
+// imports.
 
 export type FurrowSettingsState = ReturnType<typeof decodeFurrowSettingsDatum> & {
   utxo: UTxO;
@@ -39,7 +40,7 @@ export async function launchFurrowSettings(
   input: SettingsInput & {
     params: FurrowParams;
     /** Minimum ms between proposing a change and applying it: the notice farmers and
-     * companies get before a new fee or verifier key takes effect. */
+     * companies get before a new fee or verifier committee takes effect. */
     applyDelay: number;
   },
 ): Promise<{ built: BuiltTx; deployment: SettingsDeployment; ref: SettingsRef }> {
