@@ -1,0 +1,82 @@
+/* Mithril proof of payout: a signed receipt on the same paper and ink. */
+.mithril-proof {
+  margin-top: var(--space-3);
+}
+.mithril {
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid;
+  animation: mithril-in var(--duration-fast) var(--ease);
+}
+.mithril--ok {
+  border-color: var(--ink);
+  background: var(--ok-wash);
+}
+.mithril--wait {
+  border-color: var(--soil);
+  background: var(--paper-raised);
+}
+.mithril__headline {
+  font-weight: 600;
+  margin-bottom: var(--space-2);
+}
+.mithril__facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+}
+.mithril__facts > dt {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--soil);
+  padding-top: 0.1rem;
+}
+.mithril__facts > dd {
+  margin: 0;
+  min-width: 0;
+}
+.mithril__again {
+  margin-top: var(--space-3);
+}
+
+.proof-check {
+  background: var(--paper-raised);
+  border: 1.5px dashed var(--ink);
+  padding: var(--space-4) var(--space-6);
+  margin-top: var(--space-6);
+}
+.proof-check h3 {
+  font-size: var(--text-lg);
+}
+.proof-check__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+.proof-check__form .field {
+  flex: 1 1 18rem;
+  margin: 0;
+}
+/* Locked while a proof runs, so the result always matches the hash shown. */
+.proof-check__form input:disabled {
+  cursor: not-allowed;
+  color: var(--ink-soft);
+}
+.proof-check__example {
+  margin-top: var(--space-2);
+}
+
+@keyframes mithril-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mithril {
+    animation: none;
+  }
+}
