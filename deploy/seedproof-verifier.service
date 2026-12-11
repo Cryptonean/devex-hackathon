@@ -1,0 +1,20 @@
+[Unit]
+Description=Seedproof verifier
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=seedproof
+Group=seedproof
+WorkingDirectory=/opt/seedproof/verifier
+ExecStart=/usr/bin/node dist/server.js
+Environment=PORT=8787 HOST=127.0.0.1 NODE_ENV=production
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/seedproof/verifier/data
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

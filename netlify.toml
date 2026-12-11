@@ -1,0 +1,19 @@
+# The site is built locally and uploaded with
+#   npx netlify deploy --prod --dir frontend/dist
+# so Netlify runs no build (it would need Aiken for the blueprint).
+[build]
+  publish = "frontend/dist"
+  command = ""
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Frame-Options = "DENY"
+    Permissions-Policy = "camera=(self), geolocation=(self)"

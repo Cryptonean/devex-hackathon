@@ -1,0 +1,8 @@
+# deploy/vps.sh replaces __SEEDPROOF_HOST__ with <ip-with-dashes>.sslip.io.
+# Caddy gets a Let's Encrypt certificate for it automatically.
+__SEEDPROOF_HOST__ {
+	request_body {
+		max_size 6MB
+	}
+	reverse_proxy 127.0.0.1:8787
+}
