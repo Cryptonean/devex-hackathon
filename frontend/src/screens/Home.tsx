@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
+import cardanoLogo from "../assets/cardano-horizontal-blue.svg";
 import { Hanging, Tag } from "../components/tag/Tag";
 import { DEMO_BAGS, demoTerms } from "../lib/autoplay";
 import { fmtUnits } from "../lib/format";
@@ -120,6 +121,12 @@ export function Home() {
               Run it live, 6½ min
             </a>
           </div>
+          <p className="home__chain">
+            Built on
+            <span className="home__cardano">
+              <img src={cardanoLogo} alt="Cardano" width={160} height={32} />
+            </span>
+          </p>
         </div>
 
         <div className="home__right">

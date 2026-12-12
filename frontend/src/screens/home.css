@@ -63,6 +63,38 @@
   font-size: max(1.0625rem, 1.18 * var(--u));
 }
 
+/* "Built on Cardano": the official logo, unaltered, in Cardano blue, with ® at
+   its top right and clear space around it; never smaller than our wordmark. */
+.home__chain {
+  display: flex;
+  align-items: center;
+  gap: calc(1.4 * var(--u));
+  margin-top: calc(2.6 * var(--u));
+  font-size: max(0.95rem, 1.1 * var(--u));
+  color: var(--soft);
+}
+
+.home__cardano {
+  position: relative;
+  line-height: 0;
+}
+
+.home__cardano img {
+  display: block;
+  width: max(64px, 11 * var(--u));
+  height: auto;
+}
+
+.home__cardano::after {
+  content: "®";
+  position: absolute;
+  right: -0.95em;
+  top: -0.35em;
+  font-size: 0.65em;
+  line-height: 1;
+  color: var(--accent);
+}
+
 .home__live {
   color: var(--accent);
   font-size: max(1.0625rem, 1.2 * var(--u));
