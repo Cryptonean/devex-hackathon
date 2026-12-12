@@ -1,0 +1,559 @@
+/* The chapters' shared objects. Every class starts with cx- so nothing here
+   meets the app's own classes. The stage is 61em x 43em: the player sets its
+   font-size so it fits, and every length below is in em of the stage. */
+
+.cx-stage {
+  --rain: #2f6fa3;
+  --rain-soft: #dceaf5;
+  --rain-ink: #123a5c;
+  --money-deep: #b8891c;
+  position: relative;
+  width: 61em;
+  height: 43em;
+  color: var(--ink);
+  font-family: var(--font);
+  line-height: 1.4;
+}
+
+.cx-stage *,
+.cx-stage *::before,
+.cx-stage *::after {
+  box-sizing: border-box;
+}
+
+.cx-stage :where(p, h3, h4, dl, dd, figure) {
+  margin: 0;
+}
+
+.cx-at {
+  position: absolute;
+}
+
+/* Lucide icons (ISC licence), drawn inline. */
+.cx-ic {
+  width: 1.6em;
+  height: 1.6em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+/* A small label over an object: a bold name and a quiet line. */
+.cx-lbl {
+  position: absolute;
+  font-size: 1.05em;
+  color: var(--soft);
+}
+
+.cx-lbl b {
+  display: block;
+  color: var(--ink);
+  font-size: 1.2em;
+  font-weight: 700;
+}
+
+/* Hidden until a beat adds .is-on. */
+.cx-later {
+  opacity: 0;
+  translate: 0 0.5em;
+  transition:
+    opacity 0.4s,
+    translate 0.4s var(--ease);
+}
+
+.cx-later.is-on {
+  opacity: 1;
+  translate: 0 0;
+}
+
+/* ---------- things that fly (made by Tk.fly) ---------- */
+
+.cx-coin,
+.cx-sig,
+.cx-spark {
+  position: absolute;
+  z-index: 6;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.cx-coin {
+  width: 1.5em;
+  height: 1.5em;
+  background: var(--money);
+  box-shadow:
+    inset 0 0 0 0.17em var(--money-deep),
+    0 0.2em 0.4em rgba(0, 0, 0, 0.15);
+}
+
+.cx-coin--rain {
+  background: #8fbde0;
+  box-shadow: inset 0 0 0 0.17em var(--rain);
+}
+
+.cx-sig {
+  width: 1.5em;
+  height: 1.5em;
+  background: var(--band);
+  box-shadow: 0 0 0 0.3em color-mix(in srgb, var(--band) 25%, transparent);
+}
+
+.cx-spark {
+  width: 0.9em;
+  height: 0.9em;
+  background: var(--band);
+  box-shadow: 0 0 0.8em 0.2em color-mix(in srgb, var(--band) 45%, transparent);
+}
+
+.cx-bump {
+  animation: cx-bump 0.35s var(--spring);
+}
+
+@keyframes cx-bump {
+  50% {
+    scale: 1.04;
+  }
+}
+
+/* ---------- a wallet: icon, name, amount ---------- */
+
+.cx-wallet {
+  position: absolute;
+  width: 17em;
+  display: flex;
+  gap: 0.9em;
+  align-items: center;
+  background: var(--paper);
+  border-radius: 0.8em;
+  padding: 0.95em 1.1em;
+  box-shadow: 0 0.9em 1.8em -1.1em rgba(10, 30, 18, 0.4);
+}
+
+.cx-wallet > .cx-ic {
+  width: 2.5em;
+  height: 2.5em;
+  padding: 0.45em;
+  border-radius: 0.6em;
+  background: color-mix(in srgb, var(--band) 12%, var(--paper));
+  stroke: var(--band);
+}
+
+.cx-wallet__name {
+  display: block;
+  font-size: 1.05em;
+  color: var(--soft);
+}
+
+.cx-wallet__amt {
+  font: 600 1.8em var(--font-mono);
+  line-height: 1.1;
+}
+
+.cx-wallet__unit {
+  font-size: 1em;
+  color: var(--soft);
+  margin-left: 0.3em;
+}
+
+.cx-wallet__sub {
+  display: block;
+  font-size: 0.9em;
+  color: var(--soft);
+  margin-top: 0.15em;
+}
+
+/* ---------- the vault: one cell of locked money per bag ---------- */
+
+.cx-vault {
+  position: absolute;
+  width: 39em;
+  background: var(--paper);
+  border-radius: 0.9em;
+  padding: 1em;
+  border: 0.18em dashed var(--line);
+  transition:
+    border-color 0.4s,
+    box-shadow 0.4s;
+}
+
+.cx-vault.is-locked {
+  border: 0.18em solid var(--ink);
+  box-shadow: 0 1em 2em -1.2em rgba(10, 30, 18, 0.5);
+}
+
+.cx-vault.is-shut {
+  animation: cx-shut 0.35s;
+}
+
+@keyframes cx-shut {
+  30% {
+    translate: 0 0.15em;
+  }
+  60% {
+    translate: 0 -0.05em;
+  }
+}
+
+.cx-vault__head {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  margin-bottom: 0.9em;
+}
+
+.cx-vault__head > b {
+  font-size: 1.2em;
+  font-weight: 700;
+}
+
+.cx-vault__total {
+  margin-left: auto;
+  font-size: 1.05em;
+  color: var(--soft);
+}
+
+.cx-vault__total b {
+  font: 600 1.35em var(--font-mono);
+  color: var(--ink);
+}
+
+.cx-lock {
+  width: 2em;
+  height: 2em;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: visible;
+}
+
+.cx-lock__body {
+  fill: var(--paper);
+  transition: fill 0.3s;
+}
+
+.cx-vault.is-locked .cx-lock__body {
+  fill: var(--money);
+}
+
+.cx-lock__shackle {
+  transform-box: view-box;
+  transform-origin: 7px 11px;
+  transition: transform 0.4s var(--spring);
+}
+
+.cx-vault.is-open .cx-lock__shackle {
+  transform: translateY(-3px) rotate(-14deg);
+}
+
+.cx-cells {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 0.5em;
+}
+
+.cx-cell {
+  height: 5.2em;
+  border-radius: 0.5em;
+  border: 0.14em dashed var(--line);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.1em;
+  color: var(--soft);
+  transition:
+    background-color 0.3s,
+    border-color 0.3s,
+    color 0.3s,
+    opacity 0.3s;
+}
+
+.cx-cell small {
+  font-size: 0.8em;
+}
+
+.cx-cell b {
+  font: 600 1.3em var(--font-mono);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.cx-cell.is-full {
+  background: var(--money);
+  border: 0.14em solid var(--money-deep);
+  color: #3d2c00;
+  animation: cx-land 0.3s var(--spring);
+}
+
+.cx-cell.is-full b {
+  opacity: 1;
+}
+
+.cx-cell.is-paid {
+  border: 0.14em solid var(--ok);
+  color: var(--ok);
+}
+
+.cx-cell.is-paid b {
+  opacity: 1;
+  font-size: 0.95em;
+  font-family: var(--font);
+}
+
+.cx-cell.is-gone {
+  opacity: 0.45;
+}
+
+@keyframes cx-land {
+  from {
+    scale: 1.18;
+  }
+}
+
+.cx-vault--mini {
+  width: 18em;
+  padding: 0.7em;
+}
+
+.cx-vault--mini .cx-cells {
+  gap: 0.25em;
+}
+
+.cx-vault--mini .cx-cell {
+  height: 3em;
+}
+
+.cx-vault--mini .cx-cell small,
+.cx-vault--mini .cx-vault__head > b {
+  display: none;
+}
+
+.cx-vault--mini .cx-cell b {
+  font-size: 0.85em;
+}
+
+.cx-vault--mini .cx-cell.is-paid b {
+  font-size: 0.62em;
+}
+
+.cx-vault--mini .cx-vault__total {
+  font-size: 1em;
+  margin-left: 0;
+}
+
+.cx-vault--mini .cx-lock {
+  width: 1.5em;
+  height: 1.5em;
+}
+
+/* ---------- the cover tag (the app's Tag) on stage ---------- */
+
+/* Size the tag with font-size on the wrapper: --tag-fs stays 1em, because
+   both .hanger and .tag set font-size from it (it would shrink twice). */
+.cx-tagwrap {
+  position: absolute;
+  --tag-fs: 1em;
+  font-size: 0.6em;
+}
+
+.cx-hid {
+  opacity: 0;
+}
+
+.cx-drop {
+  animation: cx-drop 0.9s var(--spring) both;
+}
+
+@keyframes cx-drop {
+  from {
+    opacity: 0;
+    translate: 0 -16em;
+  }
+}
+
+.cx-in {
+  animation: cx-fade-in 0.6s both;
+}
+
+@keyframes cx-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.cx-fade {
+  animation: cx-fade-out 0.9s both;
+}
+
+@keyframes cx-fade-out {
+  to {
+    opacity: 0;
+    translate: 0 0.6em;
+  }
+}
+
+/* A cover burns from the bottom up. */
+.cx-burn {
+  animation: cx-burn 1.5s ease-in both;
+}
+
+@keyframes cx-burn {
+  0% {
+    clip-path: inset(0 0 0 0);
+  }
+  15% {
+    filter: drop-shadow(0 0.6em 1.4em rgba(214, 96, 30, 0.75)) sepia(0.5) saturate(2);
+  }
+  100% {
+    clip-path: inset(0 0 100% 0);
+    filter: drop-shadow(0 0 1.6em rgba(214, 96, 30, 0.9)) sepia(1) saturate(3);
+  }
+}
+
+/* ---------- a stamp ---------- */
+
+.cx-stamp {
+  position: absolute;
+  rotate: -6deg;
+  font-size: 1.6em;
+  font-weight: 800;
+  font-stretch: 80%;
+  color: var(--no);
+  border: 0.14em solid var(--no);
+  border-radius: 0.2em;
+  padding: 0.05em 0.5em;
+  background: var(--page);
+  opacity: 0;
+}
+
+.cx-stamp.is-on {
+  animation: cx-stamp 0.35s var(--spring) both;
+}
+
+.cx-stamp--ok {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+
+@keyframes cx-stamp {
+  from {
+    opacity: 0;
+    scale: 1.7;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---------- rain: millimetres against a line ---------- */
+
+.cx-rain {
+  position: relative;
+  display: grid;
+  gap: 1.3em;
+  padding: 2.2em 0 0.6em;
+}
+
+.cx-rain__row {
+  display: grid;
+  gap: 0.3em;
+}
+
+/* The source's name sits over the threshold line, never crossed by it. */
+.cx-rain__row > span {
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+  padding-right: 0.3em;
+  background: var(--paper);
+  font-size: 0.95em;
+  color: var(--soft);
+}
+
+.cx-rain__row > div {
+  position: relative;
+  height: 1.7em;
+  background: color-mix(in srgb, var(--rain) 10%, var(--paper));
+  border-radius: 0.3em;
+}
+
+.cx-rain__row i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  background: var(--rain);
+  border-radius: 0.3em;
+  transform-origin: 0 50%;
+  scale: 0 1;
+  transition: scale 1.4s var(--ease);
+}
+
+.cx-rain__row b {
+  position: absolute;
+  right: 0;
+  top: -1.55em;
+  font: 600 1em var(--font-mono);
+}
+
+.cx-rain__need {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 0.16em dashed var(--no);
+}
+
+.cx-rain__need span {
+  position: absolute;
+  left: 0.4em;
+  top: 0;
+  font-size: 0.85em;
+  font-weight: 600;
+  color: var(--no);
+  white-space: nowrap;
+}
+
+/* ---------- a ring that fills: vesting ---------- */
+
+.cx-ring {
+  width: 3.4em;
+  height: 3.4em;
+  flex: none;
+  rotate: -90deg;
+}
+
+.cx-ring circle {
+  fill: none;
+  stroke-width: 5;
+}
+
+.cx-ring__bg {
+  stroke: color-mix(in srgb, var(--money) 28%, var(--paper));
+}
+
+.cx-ring__fg {
+  stroke: var(--money-deep);
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  transition: stroke-dashoffset 2.4s linear;
+}
+
+.cx-src {
+  font-size: 0.8em;
+  color: var(--soft);
+  margin-top: 0.4em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cx-stage *,
+  .cx-stage *::before,
+  .cx-stage *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
