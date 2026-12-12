@@ -19,10 +19,35 @@ import "./evidence.css";
 // each pixel 10 m of ground, with the field pin marked and an NDVI layer
 // that shows where plants are green.
 
-type Mode = "colour" | "ndvi";
+export type Mode = "colour" | "ndvi";
 type Props = { lat: number; lon: number; plantedAt: number; caption?: string };
 
 const SCALE_METRES = 100;
+
+/**
+ * The verifier's two Sentinel-2 crops for a field: undefined while loading,
+ * a message when they could not be had. Nothing is fetched until `enabled`.
+ */
+export function useImagery(
+  { lat, lon, plantedAt }: { lat: number; lon: number; plantedAt: number },
+  enabled = true,
+): { img: Imagery | string | undefined; retry: () => void } {
+  const [img, setImg] = useState<Imagery | string>();
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    setImg(undefined);
+    fetchImagery({ lat, lon, plantedAt }).then(
+      (i) => live && setImg(i),
+      (e: unknown) => live && setImg(e instanceof Error ? e.message : String(e)),
+    );
+    return () => {
+      live = false;
+    };
+  }, [lat, lon, plantedAt, tick, enabled]);
+  return { img, retry: () => setTick((t) => t + 1) };
+}
 
 function paint(canvas: HTMLCanvasElement | null, pixels: Uint8ClampedArray<ArrayBuffer>, scene: Scene) {
   const ctx = canvas?.getContext("2d");
@@ -69,7 +94,7 @@ function ScenePanel({ label, scene, mode, state }: { label: string; scene?: Scen
       <p className="sat__meta mono">
         {scene && (
           <>
-            <time dateTime={scene.date}>{date}</time> · {fmtCloudFree(scene.cloudFree)}
+            <time dateTime={scene.date}>{date}</time>, {fmtCloudFree(scene.cloudFree)}
             <br />
             {ndvi === null ? "No clear pixel at the pin" : `NDVI at the pin ${ndvi.toFixed(2)}`}
           </>
@@ -86,22 +111,23 @@ export function ClaimFieldView({ field, activatedAt }: { field?: ClaimResult["fi
   return <SatelliteView lat={t.lat} lon={t.lon} plantedAt={t.plantedAt} caption={caption} />;
 }
 
-export function SatelliteView({ lat, lon, plantedAt, caption }: Props) {
-  const [img, setImg] = useState<Imagery | string>();
-  const [tick, setTick] = useState(0);
-  const [mode, setMode] = useState<Mode>("colour");
+/** The two layers as a pressed-button pair: true colour, or green-up (NDVI). */
+export function LayerToggle({ mode, onMode }: { mode: Mode; onMode: (m: Mode) => void }) {
+  return (
+    <div className="sat__toggle" role="group" aria-label="Image layer">
+      <button type="button" aria-pressed={mode === "colour"} onClick={() => onMode("colour")}>
+        True colour
+      </button>
+      <button type="button" aria-pressed={mode === "ndvi"} onClick={() => onMode("ndvi")}>
+        Green-up
+      </button>
+    </div>
+  );
+}
 
-  useEffect(() => {
-    let live = true;
-    setImg(undefined);
-    fetchImagery({ lat, lon, plantedAt }).then(
-      (i) => live && setImg(i),
-      (e: unknown) => live && setImg(e instanceof Error ? e.message : String(e)),
-    );
-    return () => {
-      live = false;
-    };
-  }, [lat, lon, plantedAt, tick]);
+export function SatelliteView({ lat, lon, plantedAt, caption }: Props) {
+  const { img, retry } = useImagery({ lat, lon, plantedAt });
+  const [mode, setMode] = useState<Mode>("colour");
 
   const loaded = typeof img === "object" ? img : undefined;
   const state = img === undefined ? "loading" : loaded ? "ready" : "error";
@@ -111,16 +137,9 @@ export function SatelliteView({ lat, lon, plantedAt, caption }: Props) {
     <figure className="sat">
       <div className="sat__bar">
         <p className="sat__where mono">
-          Sentinel-2 · {lat.toFixed(5)}, {lon.toFixed(5)}
+          Sentinel-2 at {lat.toFixed(5)}, {lon.toFixed(5)}
         </p>
-        <div className="sat__toggle" role="group" aria-label="Image layer">
-          <button type="button" aria-pressed={mode === "colour"} onClick={() => setMode("colour")}>
-            True colour
-          </button>
-          <button type="button" aria-pressed={mode === "ndvi"} onClick={() => setMode("ndvi")}>
-            Green-up
-          </button>
-        </div>
+        <LayerToggle mode={mode} onMode={setMode} />
       </div>
       <div className="sat__pair">
         <ScenePanel label="Before planting" scene={loaded?.before} mode={mode} state={state} />
@@ -129,14 +148,14 @@ export function SatelliteView({ lat, lon, plantedAt, caption }: Props) {
       {typeof img === "string" && (
         <div className="status status--error" role="alert">
           <p>Could not load the satellite images: {img}</p>
-          <button type="button" className="btn btn--quiet" onClick={() => setTick((t) => t + 1)}>
+          <button type="button" className="btn btn--quiet btn--sm" onClick={retry}>
             Retry
           </button>
         </div>
       )}
       <figcaption className="sat__caption">
         <span className="sat__legend" data-on={mode === "ndvi" || undefined} aria-hidden={mode !== "ndvi"}>
-          <span className="sat__ramp" /> bare soil → green leaves; uncoloured = cloud
+          <span className="sat__ramp" /> From bare soil to green leaves. Dark where cloud hid the ground.
         </span>
         {caption && <span>{caption}. </span>}
         <span>10 m per pixel. </span>
