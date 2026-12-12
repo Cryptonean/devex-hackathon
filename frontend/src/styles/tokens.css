@@ -1,29 +1,41 @@
-/* Seed packet and field notebook: warm paper, deep green and soil-brown ink.
-   Stamp red is for errors only. */
+/* Pastel green field, paper-white tags, dark forest ink.
+   Colour means one thing each: green band = the cover, maize = money, red = refused. */
 :root {
-  --paper: #f4efe3;
-  --paper-raised: #fbf8f0;
-  --paper-deep: #e9e0ca;
-  --rule: #d3c6a8;
-  --ink: #1f3d2b;
-  --ink-soft: #4f5f53;
-  --soil: #6b4a2b;
-  --soil-dark: #4a321c;
-  --stamp-red: #b5432f;
-  --error-ink: #7d2b1d;
-  --error-wash: #f3e0d6;
-  --ok-wash: #e2e8d6;
-  /* A field that greened (satellite evidence), next to --soil for one that stayed bare. */
-  --leaf: #4f7a3a;
+  --page: #ddead1;
+  --paper: #f9fcf5;
+  --paper-sunk: #eef5e8;
+  --ink: #11261b;
+  --soft: #4b6152;
+  --line: #bcd0b0;
 
-  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  /* The cover tag */
+  --tag: #fbfdf7;
+  --tag-soft: #54695b;
+  --band: #1f6b3d;
+  --band-ink: #ffffff;
+  --ring: #bcd0b0;
+
+  --btn: #1f6b3d;
+  --btn-hover: #18552f;
+  --disabled: #c9d6c0;
+
+  --ok: #1f6b3d;
+  --no: #b53a26;
+  --no-ink: #8a2a1a;
+  --no-wash: #f4ddd5;
+  --money: #e6b43c;
+  --money-ink: #6f520c;
+  --focus: #11261b;
+
+  --font: "Archivo Variable", "Archivo", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
 
   --text-sm: 0.875rem;
-  --text-base: clamp(1rem, 0.96rem + 0.2vw, 1.0625rem);
-  --text-lg: 1.25rem;
-  --text-xl: clamp(1.5rem, 1.2rem + 1vw, 2rem);
-  --text-hero: clamp(2.2rem, 1.4rem + 3.6vw, 4rem);
+  --text-base: 1.0625rem;
+  --text-lg: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);
+  --text-xl: clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem);
+  --text-2xl: clamp(2.25rem, 1.6rem + 2.6vw, 3.75rem);
+  --text-hero: clamp(2.9rem, 1.7rem + 4.4vw, 5.75rem);
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -32,9 +44,14 @@
   --space-6: 1.5rem;
   --space-8: 2rem;
   --space-12: 3rem;
+  --space-16: 4rem;
 
-  --radius: 3px;
-  --press: 0 3px 0 var(--soil-dark);
-  --duration-fast: 120ms;
+  --gutter: clamp(1.25rem, 4vw, 3.5rem);
+  --max: 1240px;
+  --radius: 6px;
+  --radius-lg: 12px;
+
+  --fast: 150ms;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --spring: cubic-bezier(0.2, 1.6, 0.35, 1);
 }
