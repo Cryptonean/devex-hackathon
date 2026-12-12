@@ -82,8 +82,11 @@
   cursor: wait;
 }
 
-.try__hint {
-  max-width: 24em;
+.try__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
 }
 
 .try__verdict {
@@ -160,9 +163,7 @@
 /* ---------- registry: the path of a transfer */
 .registry {
   container-type: inline-size;
-  margin-top: var(--space-6);
-  padding-top: var(--space-4);
-  border-top: 1px dashed var(--line);
+  margin-top: var(--space-8);
 }
 
 .registry__title {
@@ -207,11 +208,6 @@
 
 .flow__box--ask {
   box-shadow: inset 0 0 0 2px var(--band);
-}
-
-.flow__n {
-  font-size: 0.72rem;
-  color: var(--soft);
 }
 
 .flow__split {

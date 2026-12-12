@@ -131,11 +131,18 @@ export function ActionStatus({ state, onRetry }: { state: ActionState; onRetry: 
   return null;
 }
 
+/** A transaction as a short link; the Try screen draws it as a chip (try.css). */
 export function TxRef({ hash }: { hash: string }) {
   return (
     <>
       {" "}
-      <a className="mono" href={txLink(hash)} target="_blank" rel="noreferrer">
+      <a
+        className="mono txref"
+        href={txLink(hash)}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={`Transaction ${shortHash(hash)}, opens in a new tab`}
+      >
         {shortHash(hash)}
       </a>
     </>

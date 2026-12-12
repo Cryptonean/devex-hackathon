@@ -36,7 +36,7 @@ const RULES = ["Can't be moved", "Can't be sold", "Burned when paid or expired"]
 type Props = { farmer: RoleWallet; cover: LoadedCover | string | undefined };
 
 export function CoverCertificate({ farmer, cover }: Props) {
-  if (cover === undefined) return <p className="muted small">Reading the cover from the chain…</p>;
+  if (cover === undefined) return <p className="muted small">Reading the chain…</p>;
   if (typeof cover === "string") return <p className="status status--error">{cover}</p>;
 
   const { contract, utxo, datum } = cover;
@@ -51,22 +51,25 @@ export function CoverCertificate({ farmer, cover }: Props) {
       <dl className="cert__facts">
         <dt>Token</dt>
         <dd>
-          <a href={cardanoscan.token(policy, name)} target="_blank" rel="noreferrer" className="mono">
+          <a
+            href={cardanoscan.token(policy, name)}
+            target="_blank"
+            rel="noreferrer"
+            className="mono"
+            aria-label={`Token ${shortHash(policy, 6)}.${shortHash(name, 6)} on Cardanoscan, opens in a new tab`}
+          >
             {shortHash(policy, 6)}.{shortHash(name, 6)}
           </a>
-          <span className="small muted"> policy and asset name, on Cardanoscan</span>
         </dd>
 
-        <dt>Lives in</dt>
+        <dt>Wallet</dt>
         <dd>
           <a href={cardanoscan.address(address)} target="_blank" rel="noreferrer" className="mono break">
             {shortHash(address, 12)}
           </a>
           <p className="cert__why">
-            Your CIP-113 wallet: the shared <b>programmable logic base</b> script{" "}
-            <span className="mono small">({shortHash(plb, 4)})</span>, staked to <b>your key</b>{" "}
-            <span className="mono small">({shortHash(farmer.keyHash, 4)})</span>. Your key controls it; the contract decides how
-            it moves.
+            The CIP-113 script <span className="mono">{shortHash(plb, 4)}</span>, staked to your key{" "}
+            <span className="mono">{shortHash(farmer.keyHash, 4)}</span>. Your key holds it; the contract decides moves.
           </p>
         </dd>
 

@@ -22,7 +22,7 @@ export function Committee({ claim, satellite }: Props) {
     <section className="committee" aria-label="The verifiers' votes">
       {satellite && (
         <div className="committee__view">
-          <p className="committee__view-label">What the Satellite member saw</p>
+          <p className="committee__view-label">Satellite view</p>
           {satellite}
         </div>
       )}

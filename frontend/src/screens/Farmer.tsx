@@ -61,9 +61,8 @@ function VestingLine({ v, farmer, props, onDone }: { v: Vesting; farmer: RoleWal
   return (
     <li className="try-vest">
       <p>
-        From an earlier claim: <b className="mono">{amount} tUSD</b> still vesting. It unlocks bit by bit from{" "}
-        {fmtTime(v.datum.startTime)}, all of it at {fmtTime(end)}
-        {now < end && <span className="muted"> (in {fmtCountdown(end - now)})</span>}.
+        <b className="mono">{amount} tUSD</b> vesting until {fmtTime(end)}
+        {now < end && <span className="muted"> (in {fmtCountdown(end - now)})</span>}
       </p>
       <ActionButton kind="quiet" small label={`Collect ${amount} tUSD`} action={collect} onRun={run} now={now} gate={gate(now, end + CHAIN_LAG_MS)} />
     </li>
@@ -140,7 +139,7 @@ export function Farmer(props: Props) {
 
   const runActivate = () =>
     activate.run(async (stage) => {
-      if (typeof decoded !== "object") throw new Error(decoded ?? "Type the label from the bag first");
+      if (typeof decoded !== "object") throw new Error(decoded ?? "Type the code from the bag first");
       const label = decoded;
       const contract = await getContract(farmer.wallet);
       // The field pin goes on chain with the activation, before any claim exists.
@@ -158,7 +157,7 @@ export function Farmer(props: Props) {
       });
       refresh();
       return hash;
-    }, "Covered. The cover is in your wallet.");
+    }, "Covered. The tag is in your wallet.");
 
   const list = typeof covers === "object" ? covers : [];
   return (
@@ -166,10 +165,10 @@ export function Farmer(props: Props) {
       <div className="try-split">
         <section className="try-side" aria-labelledby="farmer-title">
           <h1 id="farmer-title">Type the code from inside the bag.</h1>
-          <p className="lede">A code works once. A second use is refused, which is how a fake bag shows up.</p>
+          <p className="lede">Each code works once, so a fake bag shows.</p>
 
           <label className="field try-code">
-            <span className="field__label">Bag label</span>
+            <span className="field__label">Bag code</span>
             <textarea
               className="mono"
               rows={3}
@@ -183,27 +182,34 @@ export function Farmer(props: Props) {
           <p id="label-check" className="small try-code__check" aria-live="polite">
             {typeof decoded === "object" && (
               <span className="ok">
-                Bag {decoded.index + 1} of batch <span className="mono">{decoded.batchName.slice(0, 12)}…</span>
+                Bag {decoded.index + 1}, batch <span className="mono">{decoded.batchName.slice(0, 8)}…</span>
               </span>
             )}
             {typeof decoded === "string" && <span className="try-bad">{decoded}</span>}
-            {decoded === undefined && (
-              <span className="muted">Paste the whole label. On the seed company side, Give to a farmer fills it in here.</span>
-            )}
           </p>
           <label className="check try-pin">
             <input type="checkbox" checked={useMyField} onChange={(e) => setUseMyField(e.target.checked)} />
-            <span>
-              Pin my field here. Otherwise the demo farm near Mukono, Uganda. The pin is public: the verifiers check it with satellite
-              and rain data.
-            </span>
+            <span>Pin my field here</span>
           </label>
           <ActionButton
             label="Activate cover"
             action={activate}
             onRun={runActivate}
-            blocked={typeof decoded === "object" ? undefined : "Type a label first"}
+            // A bad code is explained in the line under the field.
+            blocked={decoded === undefined ? "Enter a code first" : typeof decoded === "string" ? "" : undefined}
           />
+
+          <details className="try-fold try-how">
+            <summary>How it works</summary>
+            <ul>
+              <li>Each bag code works once. A second use is refused, so a fake bag shows.</li>
+              <li>Your cover is a CIP-113 token. It can't be moved or sold.</li>
+              <li>Seed failed? Send a field photo. Three verifiers check it; two signatures pay.</li>
+              <li>Part is paid at once; the rest vests and you collect it here.</li>
+              <li>The field pin is public. Without yours, it is a demo farm near Mukono, Uganda.</li>
+              <li>After the claim window, expire the cover to get its ADA back.</li>
+            </ul>
+          </details>
         </section>
 
         <section className="try-main" aria-labelledby="covers-title">
@@ -212,7 +218,7 @@ export function Farmer(props: Props) {
               Your covers
             </h2>
             <button type="button" className="link small" onClick={reload}>
-              Refresh from the chain
+              Refresh
             </button>
           </div>
           {notice && (
@@ -229,7 +235,7 @@ export function Farmer(props: Props) {
               {notice.payoutTx && <MithrilProof key={notice.payoutTx} txHash={notice.payoutTx} />}
             </div>
           )}
-          {covers === undefined && <p className="muted">Reading your covers from the chain…</p>}
+          {covers === undefined && <p className="muted">Reading the chain…</p>}
           {typeof covers === "string" && (
             <div className="status status--error" role="alert">
               <p>{covers}</p>
@@ -240,7 +246,7 @@ export function Farmer(props: Props) {
           )}
           {typeof covers === "object" && list.length === 0 && (
             <div className="try-none">
-              <TagOutline title="No cover yet" sub="Activate one with a bag's code" size="sm" />
+              <TagOutline title="No cover yet" size="sm" />
             </div>
           )}
           {list.length > 0 && (
@@ -263,27 +269,28 @@ export function Farmer(props: Props) {
         </section>
       </div>
 
-      <section className="try-rail" aria-label="Vesting payouts">
-        {vestings === undefined && <p className="muted small">Reading your vesting payouts…</p>}
-        {typeof vestings === "string" && (
-          <div className="status status--error" role="alert">
-            <p>{vestings}</p>
-            <button type="button" className="btn btn--quiet btn--sm" onClick={reload}>
-              Retry
-            </button>
-          </div>
-        )}
-        {typeof vestings === "object" && vestings.length === 0 && (
-          <p className="muted small">Nothing vesting. After a paid claim, the part that vests shows here.</p>
-        )}
-        {typeof vestings === "object" && vestings.length > 0 && (
-          <ul className="try-vests">
-            {vestings.map((v) => (
-              <VestingLine key={`${v.utxo.input.txHash}#${v.utxo.input.outputIndex}`} v={v} farmer={farmer} props={props} onDone={refresh} />
-            ))}
-          </ul>
-        )}
-      </section>
+      {/* Shown only when something vests, or reading it failed. */}
+      {(typeof vestings === "string" || (vestings !== undefined && vestings.length > 0)) && (
+        <section className="try-rail" aria-labelledby="vest-title">
+          <h2 id="vest-title" className="try-main__title">
+            Vesting
+          </h2>
+          {typeof vestings === "string" ? (
+            <div className="status status--error" role="alert">
+              <p>{vestings}</p>
+              <button type="button" className="btn btn--quiet btn--sm" onClick={reload}>
+                Retry
+              </button>
+            </div>
+          ) : (
+            <ul className="try-vests">
+              {vestings.map((v) => (
+                <VestingLine key={`${v.utxo.input.txHash}#${v.utxo.input.outputIndex}`} v={v} farmer={farmer} props={props} onDone={refresh} />
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
     </>
   );
 }

@@ -17,12 +17,12 @@ type Props = {
   onGiveLabel: (label: string) => void;
 };
 
-const SHOWN: Record<BagState, { state: string; sub: string; tone: "tied" | "unsold" | "used" }> = {
-  tied: { state: "Tied to a farmer", sub: "Code used", tone: "tied" },
-  unsold: { state: "Not sold yet", sub: "Code hidden", tone: "unsold" },
-  closed: { state: "Batch closed", sub: "Code void", tone: "used" },
-  checking: { state: "Checking the chain…", sub: "Code hidden", tone: "unsold" },
-  unknown: { state: "Could not check", sub: "Code hidden", tone: "unsold" },
+const SHOWN: Record<BagState, { state: string; tone: "tied" | "unsold" | "used" }> = {
+  tied: { state: "Activated", tone: "tied" },
+  unsold: { state: "Unsold", tone: "unsold" },
+  closed: { state: "Void", tone: "used" },
+  checking: { state: "Checking…", tone: "unsold" },
+  unknown: { state: "Unknown", tone: "unsold" },
 };
 
 const groups = (code: string) => code.match(/.{1,4}/g)?.join(" ") ?? code;
@@ -32,6 +32,22 @@ function download(name: string, text: string) {
   const a = Object.assign(document.createElement("a"), { href: url, download: name });
   a.click();
   URL.revokeObjectURL(url);
+}
+
+/** Two sheets for copy, a tick once copied. */
+function CopyIcon({ done }: { done: boolean }) {
+  return (
+    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6">
+      {done ? (
+        <path d="M3 8.5l3 3 7-7" strokeLinecap="round" strokeLinejoin="round" />
+      ) : (
+        <>
+          <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+          <path d="M10.5 3.5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v6.5a1 1 0 0 0 1 1h.5" />
+        </>
+      )}
+    </svg>
+  );
 }
 
 export function Labels({ batchName, labels, states, onGiveLabel }: Props) {
@@ -66,7 +82,7 @@ export function Labels({ batchName, labels, states, onGiveLabel }: Props) {
           Print tags
         </button>
         <button type="button" className="btn btn--quiet btn--sm" onClick={() => void copy(labels.join("\n"), "all")}>
-          {copied === "all" ? "Copied" : "Copy all labels"}
+          {copied === "all" ? "Copied" : "Copy all"}
         </button>
         <button type="button" className="btn btn--quiet btn--sm" onClick={csv}>
           Download CSV
@@ -74,7 +90,7 @@ export function Labels({ batchName, labels, states, onGiveLabel }: Props) {
       </div>
       {copied === "blocked" && (
         <p className="status status--error try-no-print" role="alert">
-          This browser blocks copying. Download the CSV instead, or use Give to a farmer.
+          This browser blocks copying. Use Download CSV or Give to farmer.
         </p>
       )}
       <ul className="try-sheet">
@@ -83,17 +99,23 @@ export function Labels({ batchName, labels, states, onGiveLabel }: Props) {
           const shown = SHOWN[state];
           // A used code can be handed over again: the farmer side then shows the refusal.
           const open = state !== "closed";
-          const used = state === "tied";
+          const bag = index + 1;
           return (
             <li key={label}>
-              <MiniTag name={`Bag ${index + 1}`} state={shown.state} sub={shown.sub} tone={shown.tone}>
+              <MiniTag name={`Bag ${bag}`} state={shown.state} tone={shown.tone}>
                 {open && (
                   <span className="try-labels__acts try-no-print">
                     <button type="button" className="link" onClick={() => onGiveLabel(label)}>
-                      {used ? "Try this code again" : "Give to a farmer"}
+                      {state === "tied" ? "Reuse code" : "Give to farmer"}
                     </button>
-                    <button type="button" className="link" onClick={() => void copy(label, index)}>
-                      {copied === index ? "Copied" : "Copy label"}
+                    <button
+                      type="button"
+                      className="try-icon"
+                      onClick={() => void copy(label, index)}
+                      aria-label={copied === index ? `Copied the code of bag ${bag}` : `Copy the code of bag ${bag}`}
+                      title={copied === index ? "Copied" : "Copy code"}
+                    >
+                      <CopyIcon done={copied === index} />
                     </button>
                   </span>
                 )}

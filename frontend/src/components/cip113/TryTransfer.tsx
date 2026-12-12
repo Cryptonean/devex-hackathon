@@ -40,15 +40,15 @@ export function TryTransfer({ farmer, contract, cover, toKeyHash = DEMO_BUYER_KE
 
   return (
     <section className="try" aria-label="Try to move this cover">
-      <button type="button" className="link try__btn" onClick={() => void run()} disabled={state.status === "running"}>
-        {state.status === "done" ? "Try to move it again" : "Try to move it"}
-      </button>
-      {state.status === "idle" && (
-        <p className="small muted try__hint">Builds a real transfer to a buyer with your key. Nothing is signed or sent.</p>
-      )}
+      <p className="try__row">
+        <button type="button" className="link try__btn" onClick={() => void run()} disabled={state.status === "running"}>
+          {state.status === "done" ? "Try to move it again" : "Try to move it"}
+        </button>
+        {state.status === "idle" && <span className="small muted">Nothing is sent</span>}
+      </p>
       {state.status === "running" && (
         <p className="status status--running" role="status">
-          <span className="spinner" aria-hidden="true" /> Running the CIP-113 scripts on a transfer to a buyer…
+          <span className="spinner" aria-hidden="true" /> Running the CIP-113 scripts…
         </p>
       )}
       <div aria-live="polite">
@@ -56,26 +56,24 @@ export function TryTransfer({ farmer, contract, cover, toKeyHash = DEMO_BUYER_KE
           <div className="try__verdict">
             <p className="try__headline">
               <span className="stamp try__stamp">Refused</span>
-              {bySeedproof ? "The Seedproof contract said no: a cover can't be moved." : "The chain's rules said no: this cover can't be moved."}
+              {bySeedproof ? "Seedproof's CIP-113 rule: covers can't move." : "The CIP-113 rules: covers can't move."}
             </p>
-            <p className="small">The cover stays in your wallet. Nothing was signed or sent.</p>
+            <p className="small">Still yours. Nothing was sent.</p>
             <details className="try__more small">
-              <summary>What was tried, and the script's answer</summary>
+              <summary>Script trace</summary>
               <p className="mono try__line">{outcome.line}</p>
               {outcome.script && (
                 <p>
-                  Script that said no: <span className="mono">{shortHash(outcome.script, 6)}</span>
-                  {bySeedproof && " (Seedproof, the cover's transfer logic in the CIP-113 registry)"}
+                  Refused by <span className="mono">{shortHash(outcome.script, 6)}</span>
+                  {bySeedproof && " (Seedproof, the transfer logic in the CIP-113 registry)"}
                 </p>
               )}
               <ol className="try__steps">
-                <li>Spend the cover from your CIP-113 wallet (the programmable logic base), signed by your key.</li>
-                <li>The CIP-113 dispatcher runs as a transfer.</li>
-                <li>The core transfer check finds the cover's entry in the registry.</li>
-                <li>The registry names Seedproof as the transfer logic, so Seedproof runs. It refuses.</li>
+                <li>Spend the cover from your CIP-113 wallet, signed by your key.</li>
+                <li>The CIP-113 core finds the cover in the registry.</li>
+                <li>The registry names Seedproof as transfer logic. Seedproof refuses.</li>
                 <li>
-                  Output: the same cover and datum in a buyer's CIP-113 wallet (<span className="mono">{shortHash(toKeyHash, 4)}</span>
-                  ).
+                  Output would go to a buyer's CIP-113 wallet (<span className="mono">{shortHash(toKeyHash, 4)}</span>).
                 </li>
               </ol>
               <pre className="try__detail">{outcome.detail}</pre>
@@ -89,8 +87,8 @@ export function TryTransfer({ farmer, contract, cover, toKeyHash = DEMO_BUYER_KE
         )}
         {outcome?.kind === "failed" && (
           <div className="status status--error" role="alert">
-            <p>The check could not run before the scripts: {outcome.message.split("\n")[0]}</p>
-            <p className="small">Your wallet needs a little ADA for the fee and collateral of the test transaction.</p>
+            <p>The test could not run: {outcome.message.split("\n")[0]}</p>
+            <p className="small">Your wallet needs a little ADA for the test fee and collateral.</p>
           </div>
         )}
       </div>

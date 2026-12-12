@@ -130,32 +130,55 @@
   margin-top: var(--space-6);
 }
 
-.try-timing {
+/* A quiet fold: timing, how it works. */
+.try-fold {
   margin-top: var(--space-4);
 }
 
-.try-timing > summary {
+.try-fold > summary {
+  width: fit-content;
   cursor: pointer;
+  font-size: var(--text-sm);
   font-weight: 600;
+  color: var(--soft);
 }
 
-.try-timing .try-fields {
+.try-fold > summary:hover {
+  color: var(--ink);
+}
+
+.try-fold .try-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-top: var(--space-3);
 }
 
-.try-timing .link {
+.try-fold .link {
   margin-top: var(--space-3);
+}
+
+.try-how {
+  margin-top: var(--space-12);
+}
+
+.try-how ul {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding-left: 1.1rem;
+  font-size: var(--text-sm);
+  color: var(--soft);
+  max-width: 30em;
 }
 
 .try-calc {
+  min-height: 1.5em;
   margin-top: var(--space-6);
   font-size: var(--text-sm);
   color: var(--soft);
 }
 
-.try-calc__bad {
-  color: var(--no-ink);
-  font-family: var(--font);
+.try-calc + .action {
+  margin-top: var(--space-2);
 }
 
 /* ---------- seed company: batches and their sheets of tags */
@@ -164,49 +187,71 @@
   gap: var(--space-12);
 }
 
-.try-batch__head h3 {
-  font-size: var(--text-lg);
-  margin-bottom: var(--space-1);
-}
-
-.try-batch__status {
+.try-batch__head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-2) var(--space-6);
-  margin-top: var(--space-3);
-  font-size: var(--text-sm);
+  gap: var(--space-2) var(--space-4);
+}
+
+.try-batch__head h3 {
+  font-size: var(--text-lg);
+}
+
+.try-batch__stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-8);
+  margin-top: var(--space-2);
+  color: var(--soft);
+}
+
+/* Closed is neither good nor bad: no red. */
+.try-batch__stats .stamp {
+  color: var(--soft);
+}
+
+.try-batch__stats b {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .try-batch__tags {
-  margin-top: var(--space-4);
+  margin-top: var(--space-6);
 }
 
 .try-batch__tags > summary {
+  width: fit-content;
   cursor: pointer;
   font-size: var(--text-sm);
   font-weight: 600;
+  color: var(--soft);
 }
 
-.try-batch__close {
-  margin-top: var(--space-6);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--line);
+.try-batch > .action {
+  margin-top: var(--space-8);
 }
 
 .try-labels__tools {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin-block: var(--space-4) var(--space-6);
+  margin-bottom: var(--space-6);
 }
 
+/* Compact tags: name, one state word, one action. */
 .try-sheet {
-  --tag-fs: 13px;
+  --tag-fs: 12px;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(calc(12 * var(--tag-fs)), 1fr));
   gap: var(--space-6) var(--space-4);
   justify-items: center;
+}
+
+.try-sheet .minitag__body {
+  min-height: 0;
 }
 
 .try-sheet--ghost {
@@ -214,9 +259,54 @@
 }
 
 .try-labels__acts {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-1);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* A small icon button: copy one code. */
+.try-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin: -0.4rem -0.5rem -0.4rem 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--tag-soft);
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+.try-icon:hover {
+  background: var(--paper-sunk);
+  color: var(--ink);
+}
+
+/* A transaction: a small link chip. */
+.try-page .txref {
+  display: inline-block;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  padding: 0 0.65em;
+  border-radius: 99px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--soft);
+  text-decoration: none;
+  vertical-align: baseline;
+  transition: box-shadow var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+.try-page .txref::after {
+  content: " \2197";
+}
+
+.try-page .txref:hover {
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
 }
 
 .try-print-only {
@@ -289,6 +379,7 @@
 
 .try-cover__now {
   display: grid;
+  align-content: start;
   justify-items: start;
   gap: var(--space-2);
   min-width: 0;
@@ -310,10 +401,6 @@
 
 .try-cover__acts .try {
   width: 100%;
-}
-
-.try-cover__expire .action {
-  margin-top: var(--space-2);
 }
 
 .try-cover__details > summary {
@@ -400,9 +487,7 @@
 .try-verdict {
   display: grid;
   gap: var(--space-3);
-  margin-top: var(--space-6);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--line);
+  margin-top: var(--space-8);
 }
 
 .try-verdict__head {
@@ -419,9 +504,7 @@
 
 /* ---------- farmer: what vests from earlier claims */
 .try-rail {
-  margin-top: var(--space-12);
-  padding-top: var(--space-6);
-  border-top: 1px solid var(--line);
+  margin-top: var(--space-16);
 }
 
 .try-vests {
@@ -504,14 +587,23 @@
 }
 
 /* Batches from earlier runs in this browser, folded under the newest ones. */
-.try-earlier {
-  margin-top: var(--space-6);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--line);
+.try-earlier > summary {
+  width: fit-content;
+  cursor: pointer;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--soft);
 }
 
-.try-earlier > summary {
-  cursor: pointer;
-  font-weight: 600;
-  margin-bottom: var(--space-4);
+.try-earlier > summary:hover,
+.try-batch__tags > summary:hover {
+  color: var(--ink);
+}
+
+.try-earlier[open] > summary {
+  margin-bottom: var(--space-8);
+}
+
+.try-earlier .try-batch + .try-batch {
+  margin-top: var(--space-12);
 }

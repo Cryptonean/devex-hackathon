@@ -49,7 +49,7 @@ export function Try(props: TryProps) {
           <span className="try-bar__links">
             {wallet && (
               <button type="button" className="link small" onClick={onConnect}>
-                Use another wallet
+                Change wallet
               </button>
             )}
             {canReset && (
@@ -67,8 +67,8 @@ export function Try(props: TryProps) {
             <h1 id="try-empty-title">Play the {name}.</h1>
             <p className="lede">
               {session.demo && !wallets.company && !wallets.farmer
-                ? "Bringing back the demo wallets made in this browser…"
-                : `Pick a wallet for the ${name}. Two demo wallets made in this browser, filled with test money, need no extension.`}
+                ? "Bringing back your demo wallets…"
+                : "Two demo wallets with test money. No extension needed."}
             </p>
             <div className="try-empty__acts">
               <button type="button" className="btn" onClick={onConnect}>
@@ -80,7 +80,7 @@ export function Try(props: TryProps) {
             </div>
           </div>
           <Hanging size="sm" className="try-empty__tag">
-            <TagOutline title="No wallet yet" sub={`for the ${name}`} />
+            <TagOutline title="No wallet yet" />
           </Hanging>
         </section>
       )}

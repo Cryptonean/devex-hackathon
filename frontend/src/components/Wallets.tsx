@@ -44,7 +44,7 @@ export function WalletLine({ role, wallet, refreshKey }: Props) {
     };
   }, [wallet, refreshKey, tick]);
 
-  const whose = wallet.kind === "demo" ? "Demo wallet made in this browser" : `Your ${wallet.name} wallet`;
+  const whose = wallet.kind === "demo" ? "Demo wallet" : `${wallet.name} wallet`;
   // The farmer needs only ADA; tUSD shows when it is there, and always for the company that locks it.
   const amounts =
     typeof balance === "object" &&
@@ -55,10 +55,10 @@ export function WalletLine({ role, wallet, refreshKey }: Props) {
   return (
     <p className="try-whose" aria-live="polite">
       <span title={wallet.address}>{whose}:</span>{" "}
-      {balance === undefined && <span className="muted">reading the balance…</span>}
+      {balance === undefined && <span className="muted">reading…</span>}
       {balance === "error" && (
         <>
-          <span>balance unavailable.</span>{" "}
+          <span>balance not available.</span>{" "}
           <button type="button" className="link" onClick={() => setTick((t) => t + 1)}>
             Retry
           </button>

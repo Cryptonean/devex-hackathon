@@ -44,19 +44,13 @@ export function RegistryView() {
   return (
     <section className="registry" aria-labelledby={titleId}>
       <h4 id={titleId} className="registry__title">
-        How the chain decides who can move a cover
+        Who can move a cover
       </h4>
       <ol className="flow" aria-label="Path of a cover transfer">
-        <li className="flow__box">
-          <span className="flow__n mono">1</span>Farmer's CIP-113 wallet
-          <span className="small muted">holds the cover</span>
-        </li>
-        <li className="flow__box">
-          <span className="flow__n mono">2</span>Programmable logic base
-          <span className="small muted">CIP-113 core, guards every token</span>
-        </li>
+        <li className="flow__box">Your CIP-113 wallet</li>
+        <li className="flow__box">CIP-113 core</li>
         <li className="flow__box flow__box--ask">
-          <span className="flow__n mono">3</span>Asks Seedproof
+          Seedproof
           <span className="small muted">named in the registry</span>
         </li>
         <li className="flow__split">
@@ -65,16 +59,14 @@ export function RegistryView() {
         </li>
       </ol>
 
-      {loaded === undefined && <p className="muted small">Reading the registry entry from the chain…</p>}
+      {loaded === undefined && <p className="muted small">Reading the registry…</p>}
       {typeof loaded === "string" && <p className="status status--error">{loaded}</p>}
       {typeof loaded === "object" && (
         <dl className="cert__facts registry__node">
           <dt>Key</dt>
           <dd>
-            <span className="mono">{shortHash(loaded.node.key, 8)}</span>{" "}
-            <span className="small muted">
-              the cover policy{loaded.node.key === loaded.contract.covers.coverPolicy ? "" : " (does not match this app)"}
-            </span>
+            <span className="mono">{shortHash(loaded.node.key, 8)}</span>
+            {loaded.node.key !== loaded.contract.covers.coverPolicy && <span className="try-bad"> Not this app's cover policy</span>}
           </dd>
           <dt>Minting logic</dt>
           <dd>
@@ -92,13 +84,19 @@ export function RegistryView() {
           <dd>
             <Logic cred={loaded.node.unfrackingLogic} furrowHash={loaded.contract.covers.furrowHash} />
           </dd>
-          <dt>Registry node</dt>
+          <dt>Registry entry</dt>
           <dd>
             <a href={txLink(loaded.utxo.input.txHash)} target="_blank" rel="noreferrer" className="mono">
               {shortHash(loaded.utxo.input.txHash, 6)}#{loaded.utxo.input.outputIndex}
             </a>{" "}
-            <a href={cardanoscan.address(loaded.utxo.output.address)} target="_blank" rel="noreferrer" className="small">
-              registry address
+            <a
+              href={cardanoscan.address(loaded.utxo.output.address)}
+              target="_blank"
+              rel="noreferrer"
+              className="small"
+              aria-label="The registry address on Cardanoscan, opens in a new tab"
+            >
+              address
             </a>
           </dd>
         </dl>

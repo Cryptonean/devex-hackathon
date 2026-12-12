@@ -45,8 +45,6 @@ type Props = Pick<ScreenProps, "session" | "update" | "addActivity"> & {
   onChanged: (notice?: string, payoutTx?: string) => void;
 };
 
-const shortAddr = (a: string) => (a.length > 20 ? `${a.slice(0, 12)}…${a.slice(-6)}` : a);
-
 /** A verifier's hole is punched once it has signed; while a claim is being checked, the rest wait. */
 function punchesOf(claim: ClaimResult | undefined, checking: boolean): [Punch, Punch, Punch] {
   const signed = new Set(claim?.votes?.map((v) => v.member));
@@ -62,8 +60,7 @@ function Verdict({ result, now, activatedAt }: { result: ClaimResult; now: numbe
         <span className={`stamp ${approved ? "stamp--ok" : "stamp--warn"}`}>{approved ? "Approved" : "Manual review"}</span>
         {approved && result.validUntil !== undefined && (
           <span className="small muted">
-            Signatures valid until {fmtTime(result.validUntil)}
-            {result.validUntil <= now && " (expired: send the claim again)"}
+            {result.validUntil <= now ? "Signatures expired: send again" : `Signed until ${fmtTime(result.validUntil)}`}
           </span>
         )}
       </p>
@@ -76,8 +73,10 @@ function Verdict({ result, now, activatedAt }: { result: ClaimResult; now: numbe
           ))}
         </ul>
       )}
-      {!approved && <p className="small">A person will look at this claim. You can also send another photo.</p>}
-      <p className="small muted mono">Evidence {shortHash(result.evidence, 10)}</p>
+      {!approved && <p className="small">A person will review it. Or send another photo.</p>}
+      <p className="small muted">
+        Evidence <span className="mono">{shortHash(result.evidence, 10)}</span>
+      </p>
     </div>
   );
 }
@@ -92,6 +91,7 @@ export function CoverCard({ cover, farmer, samples, late, session, update, addAc
   const expire = useAction();
   const onChain = useCover(farmer, cover.batchName, cover.index);
   const [claiming, setClaiming] = useState(false);
+  const [resend, setResend] = useState(false);
   const [details, setDetails] = useState(false);
   const [photo, setPhoto] = useState<{ blob: Blob; name: string; sample: boolean }>();
   const [preview, setPreview] = useState<string>();
@@ -110,6 +110,8 @@ export function CoverCard({ cover, farmer, samples, late, session, update, addAc
   const verdictLive = stored !== undefined && canPay(stored, now);
   const busy = [send, pay, expire].some((a) => a.state.status === "running");
   const showClaim = !pastWindow && (claiming || stored !== undefined);
+  // With live signatures the photo is done with; it comes back on request, or when they expire.
+  const showPicker = !verdictLive || resend || send.state.status !== "idle";
 
   const pickSample = async (url: string) => {
     const blob = await (await fetch(url)).blob();
@@ -121,7 +123,7 @@ export function CoverCard({ cover, farmer, samples, late, session, update, addAc
       if (!photo) throw new Error("Choose a photo of the field first");
       stage("Preparing the photo…");
       const upload = photo.sample ? photo.blob : await shrinkPhoto(photo.blob);
-      stage("Three verifiers are checking: the photo, the satellite view of the field, and the rain and records. Up to 30 seconds…");
+      stage("Three verifiers are checking. Up to 30 seconds…");
       const result = await submitClaim({
         batchName: cover.batchName,
         index: cover.index,
@@ -129,11 +131,11 @@ export function CoverCard({ cover, farmer, samples, late, session, update, addAc
         photo: upload,
       });
       update((s) => ({ ...s, claims: { ...s.claims, [key]: result } }));
-    }, "Answered. The checks used the field pin written when the cover was activated.");
+    }, "The verifiers answered.");
 
   const runPay = () =>
     pay.run(async (stage) => {
-      if (!stored || !canPay(stored, Date.now())) throw new Error("There are not enough live committee signatures: send the claim again");
+      if (!stored || !canPay(stored, Date.now())) throw new Error("Not enough live signatures: send the claim again");
       const { evidence, validUntil, votes } = stored;
       const contract = await getContract(farmer.wallet);
       const hash = await runTx(
@@ -150,8 +152,8 @@ export function CoverCard({ cover, farmer, samples, late, session, update, addAc
       );
       const rest = cover.payout !== undefined && cover.upfront !== undefined ? cover.payout - cover.upfront : undefined;
       onChanged(
-        `Paid for bag ${bag}: ${cover.upfront !== undefined ? fmtUnits(cover.upfront) : "the upfront part"} tUSD is in your wallet now` +
-          (rest ? `, and ${fmtUnits(rest)} tUSD vests below.` : "."),
+        `Paid for bag ${bag}: ${cover.upfront !== undefined ? `${fmtUnits(cover.upfront)} tUSD` : "the first part"} now` +
+          (rest ? `, ${fmtUnits(rest)} tUSD vesting below.` : "."),
         hash,
       );
       return hash;
@@ -167,24 +169,22 @@ export function CoverCard({ cover, farmer, samples, late, session, update, addAc
         onActivity: addActivity,
         onStage: stage,
       });
-      onChanged(`The cover on bag ${bag} expired. Its ADA is back in your wallet.`);
+      onChanged(`Bag ${bag}'s cover expired. Its ADA is back in your wallet.`);
       return hash;
     });
 
   const rows: [string, string][] = [
-    ["Batch", shortHash(cover.batchName, 4)],
     ["Bag", cover.bags ? `${bag} of ${cover.bags}` : String(bag)],
     ...(cover.payout !== undefined ? ([["Pays", `${fmtUnits(cover.payout)} tUSD`]] as [string, string][]) : []),
-    ["Held by", shortAddr(farmer.address)],
     ["Claim until", fmtDateTime(cover.claimUntil)],
   ];
 
   let state: string;
   let when: string | undefined;
   if (pastWindow) state = "Claim window closed";
-  else if (cover.opensAt === undefined) state = "The batch is closed";
-  else if (stored?.decision === "approved") state = verdictLive ? "Approved: ready to pay" : "Approved, but the signatures expired";
-  else if (stored) state = "Sent to manual review";
+  else if (cover.opensAt === undefined) state = "Batch closed";
+  else if (stored?.decision === "approved") state = verdictLive ? "Approved: ready to pay" : "Signatures expired";
+  else if (stored) state = "In manual review";
   else if (claimGate?.state === "early") {
     state = "Claims open soon";
     when = `in ${fmtCountdown(claimGate.at! - now)}`;
@@ -207,69 +207,73 @@ export function CoverCard({ cover, farmer, samples, late, session, update, addAc
         {when && <p className="small muted">{when}</p>}
         <div className="try-cover__acts">
           {!pastWindow && !showClaim && (
-            <button type="button" className="btn btn--sm" onClick={() => setClaiming(true)}>
+            <button type="button" className="btn btn--quiet btn--sm" onClick={() => setClaiming(true)}>
               Report failed seed
             </button>
           )}
           {typeof onChain === "object" && <TryTransfer farmer={farmer} contract={onChain.contract} cover={onChain.utxo} />}
         </div>
         {(pastWindow || expire.state.status !== "idle") && (
-          <div className="try-cover__expire">
-            <p className="small">Expire the cover to take back the ADA it holds.</p>
-            <ActionButton
-              kind="quiet"
-              small
-              label="Expire cover"
-              action={expire}
-              onRun={runExpire}
-              now={now}
-              gate={gate(now, cover.claimUntil + CHAIN_LAG_MS)}
-            />
-          </div>
+          <ActionButton
+            kind="quiet"
+            small
+            label="Expire cover, get ADA back"
+            action={expire}
+            onRun={runExpire}
+            now={now}
+            gate={gate(now, cover.claimUntil + CHAIN_LAG_MS)}
+          />
         )}
       </div>
 
       {showClaim && (
         <section className="try-claim" aria-label={`Report failed seed, bag ${bag}`}>
           <h4 className="try-claim__title">Report failed seed</h4>
-          <p className="small muted">
-            Send a photo of the field. Three verifiers check it against the satellite view and the rain records; two signatures
-            pay.
-          </p>
-          <div className="try-photo">
-            <label className="btn btn--quiet btn--sm try-file">
-              Take or choose a photo
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                disabled={busy}
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) setPhoto({ blob: f, name: f.name, sample: false });
-                }}
+          {showPicker && (
+            <>
+              <div className="try-photo">
+                <label className="btn btn--quiet btn--sm try-file">
+                  Choose a photo
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    disabled={busy}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) setPhoto({ blob: f, name: f.name, sample: false });
+                    }}
+                  />
+                </label>
+                {samples.map((url, i) => (
+                  <button
+                    key={url}
+                    type="button"
+                    className="link small"
+                    disabled={busy}
+                    onClick={() => void pickSample(url)}
+                    aria-label={`Use sample photo ${i + 1}`}
+                  >
+                    Sample {i + 1}
+                  </button>
+                ))}
+                {preview && <img className="try-photo__preview" src={preview} alt="The field photo to send" width={160} height={120} />}
+              </div>
+              <ActionButton
+                label={stored ? "Send again" : "Send to verifiers"}
+                action={send}
+                onRun={runSend}
+                now={now}
+                gate={claimGate}
+                blocked={cover.opensAt === undefined ? "The batch is closed" : !photo ? "Choose a photo first" : undefined}
+                kind={verdictLive ? "quiet" : "primary"}
               />
-            </label>
-            {samples.map((url, i) => (
-              <button key={url} type="button" className="btn btn--quiet btn--sm" disabled={busy} onClick={() => void pickSample(url)}>
-                Use sample photo{samples.length > 1 ? ` ${i + 1}` : ""}
-              </button>
-            ))}
-            {preview && <img className="try-photo__preview" src={preview} alt="The field photo to send" width={160} height={120} />}
-          </div>
-          <ActionButton
-            label={stored ? "Send the claim again" : "Send to the verifiers"}
-            action={send}
-            onRun={runSend}
-            now={now}
-            gate={claimGate}
-            blocked={cover.opensAt === undefined ? "The batch is closed" : !photo ? "Choose a photo first" : undefined}
-            kind={verdictLive ? "quiet" : "primary"}
-          />
-          {!stored && send.state.status === "idle" && (
-            <button type="button" className="link small try-claim__cancel" onClick={() => setClaiming(false)}>
-              Not now
-            </button>
+              {!stored && send.state.status === "idle" && (
+                <button type="button" className="link small try-claim__cancel" onClick={() => setClaiming(false)}>
+                  Not now
+                </button>
+              )}
+            </>
           )}
           {stored && <Verdict result={stored} now={now} activatedAt={cover.activatedAt} />}
           {stored?.decision === "approved" && (
@@ -279,8 +283,13 @@ export function CoverCard({ cover, farmer, samples, late, session, update, addAc
               onRun={runPay}
               now={now}
               gate={claimGate}
-              blocked={verdictLive ? undefined : "The signatures have expired or are too few: send the claim again"}
+              blocked={verdictLive ? undefined : "Signatures expired or too few: send again"}
             />
+          )}
+          {!showPicker && (
+            <button type="button" className="link small try-claim__cancel" onClick={() => setResend(true)}>
+              Send another photo
+            </button>
           )}
         </section>
       )}

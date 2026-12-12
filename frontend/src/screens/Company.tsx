@@ -134,76 +134,80 @@ function BatchCard({ batch, open, props }: { batch: BatchRecord; open: boolean; 
       changed();
       setTick((t) => t + 1);
       return hash;
-    }, "Batch closed. What was left of the deposit is back in your wallet.");
+    }, "Closed. The rest of the deposit is back in your wallet.");
 
   const titleId = `batch-${batch.name}`;
   const tiedCount = typeof status === "object" ? status.tied.filter(Boolean).length : 0;
+  const tags = <Labels batchName={batch.name} labels={batch.labels} states={bagStates(batch, status)} onGiveLabel={onGiveLabel} />;
   return (
     <article className="try-batch" aria-labelledby={titleId}>
       <header className="try-batch__head">
-        <h3 id={titleId}>
+        <h3 id={titleId} title={`Locked at ${fmtTime(batch.at)}`}>
           Batch <span className="mono">{shortHash(batch.name, 6)}</span>
         </h3>
-        <p className="small muted">
-          Locked at {fmtTime(batch.at)}: {batch.labels.length} bags, {fmtUnits(terms.payoutPerBag)} tUSD each,{" "}
-          {fmtUnits(terms.upfrontPerBag)} of it paid at once. <TxRef hash={batch.txHash} />
-        </p>
-      </header>
-
-      {batch.closedTx ? (
-        <p className="try-batch__status" aria-live="polite">
-          <span className="stamp">Closed</span>
-          <span>
-            What was left of the deposit went back to you. <TxRef hash={batch.closedTx} />
-          </span>
-        </p>
-      ) : (
-        <p className="try-batch__status" aria-live="polite">
-          {status === undefined && <span className="muted">Reading the batch from the chain…</span>}
-          {status === "gone" && <span className="muted">Not on the chain yet (still confirming), or closed.</span>}
-          {status === "error" && <span>Could not read the batch. Refresh to try again.</span>}
-          {typeof status === "object" && (
-            <>
-              <span>
-                Bags activated: <strong className="mono">{tiedCount}</strong> of {status.tied.length}
-              </span>
-              <span>
-                Deposit left: <strong className="mono">{fmtUnits(status.deposit)}</strong> tUSD
-              </span>
-            </>
-          )}
-          <button type="button" className="link" onClick={() => setTick((t) => t + 1)}>
+        <TxRef hash={batch.txHash} />
+        {!batch.closedTx && (
+          <button type="button" className="link small" onClick={() => setTick((t) => t + 1)}>
             Refresh
           </button>
-        </p>
+        )}
+      </header>
+
+      <p className="try-batch__stats" aria-live="polite">
+        <span>
+          <b>{batch.labels.length}</b> bags × <b>{fmtUnits(terms.payoutPerBag)}</b> tUSD
+        </span>
+        {batch.closedTx ? (
+          <span>
+            <span className="stamp">Closed</span> Deposit returned <TxRef hash={batch.closedTx} />
+          </span>
+        ) : (
+          <>
+            {status === undefined && <span className="muted">Reading the chain…</span>}
+            {status === "gone" && <span className="muted">Not on chain yet, or closed.</span>}
+            {status === "error" && <span className="try-bad">Could not read the batch. Refresh to retry.</span>}
+            {typeof status === "object" && (
+              <>
+                <span>
+                  <b>{tiedCount}</b> of {status.tied.length} activated
+                </span>
+                <span>
+                  <b>{fmtUnits(status.deposit)}</b> tUSD left
+                </span>
+              </>
+            )}
+          </>
+        )}
+      </p>
+
+      {open ? (
+        <div className="try-batch__tags">{tags}</div>
+      ) : (
+        <details className="try-batch__tags">
+          <summary>Tags ({batch.labels.length})</summary>
+          {tags}
+        </details>
       )}
 
-      <details className="try-batch__tags" open={open}>
-        <summary>Bag tags ({batch.labels.length})</summary>
-        <Labels batchName={batch.name} labels={batch.labels} states={bagStates(batch, status)} onGiveLabel={onGiveLabel} />
-      </details>
-
-      {!batch.closedTx && (
-        <div className="try-batch__close">
-          <p className="small muted">When every claim window has ended, close the batch and the unpaid money returns to you.</p>
-          <ActionButton
-            kind="quiet"
-            small
-            label="Close batch"
-            action={close}
-            onRun={runClose}
-            now={now}
-            gate={gate(now, closesAt + CHAIN_LAG_MS)}
-            blocked={status === "gone" ? "Not on the chain" : undefined}
-          />
-        </div>
+      {/* Nothing to close until the chain has the batch (the line above says so). */}
+      {!batch.closedTx && (status !== "gone" || close.state.status !== "idle") && (
+        <ActionButton
+          kind="quiet"
+          small
+          label="Close batch"
+          action={close}
+          onRun={runClose}
+          now={now}
+          gate={gate(now, closesAt + CHAIN_LAG_MS)}
+          blocked={status === "gone" ? "Not on chain yet" : undefined}
+        />
       )}
     </article>
   );
 }
 
 /** Batches shown open; older ones go under "Earlier batches". */
-const SHOWN_BATCHES = 2;
+const SHOWN_BATCHES = 1;
 
 export function Company(props: Props) {
   const { company, session, update, addActivity, changed } = props;
@@ -225,7 +229,7 @@ export function Company(props: Props) {
     }
   }, [form]);
 
-  const field = (key: keyof Form, label: string, hint: string) => (
+  const field = (key: keyof Form, label: string) => (
     <label className="field">
       <span className="field__label">{label}</span>
       <input
@@ -234,7 +238,6 @@ export function Company(props: Props) {
         onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
         disabled={running}
       />
-      <span className="field__hint">{hint}</span>
     </label>
   );
 
@@ -244,7 +247,7 @@ export function Company(props: Props) {
       const contract = await getContract(company.wallet);
       const hash = await runTx(
         async () => {
-          stage("Making a secret code for each bag…");
+          stage("Making the bag codes…");
           const codes = Array.from({ length: bags }, newBagCode);
           const tree = buildCodeTree(await Promise.all(codes.map(bagKey)));
           const { built, batchName } = await contract.registerBatch(tree, terms);
@@ -258,61 +261,63 @@ export function Company(props: Props) {
       );
       changed();
       return hash;
-    }, "The money is locked. Your tags are printed.");
+    }, "Locked. Your tags are ready.");
 
   const ghosts = typeof plan === "object" ? Math.min(plan.bags, GHOST_TAGS) : GHOST_TAGS;
+  const fee = typeof plan === "object" && feePerBag !== undefined && feePerBag > 0n ? feePerBag * BigInt(plan.bags) : 0n;
 
   return (
     <div className="try-split">
       <section className="try-side" aria-labelledby="company-title">
         <h1 id="company-title">Lock the money. Print the tags.</h1>
-        <p className="lede">Nothing is sold until the payout for every bag is locked on Cardano.</p>
+        <p className="lede">Every bag's payout is locked on Cardano first.</p>
 
         <div className="try-fields">
-          {field("bags", "Bags", `1 to ${MAX_BAGS}`)}
-          {field("payout", "Pays per bag", "tUSD")}
-          {field("upfront", "Paid at once", "tUSD up front; the rest vests")}
+          {field("bags", "Bags")}
+          {field("payout", "Pays per bag, tUSD")}
+          {field("upfront", "Paid at once, tUSD")}
         </div>
 
-        <details className="try-timing">
-          <summary>
-            Timing{" "}
-            <span className="muted small">
-              claims from {form.openSec} s to {form.closeMin} min after activation
-            </span>
-          </summary>
+        <details className="try-fold">
+          <summary>Timing</summary>
           <div className="try-fields">
-            {field("vestMin", "Vesting", "minutes")}
-            {field("openSec", "Claims open", "seconds after activation")}
-            {field("closeMin", "Claims close", "minutes after activation")}
-            {field("sellByMin", "Sell by", "minutes from now")}
+            {field("vestMin", "Vesting, min")}
+            {field("openSec", "Claims open after, s")}
+            {field("closeMin", "Claims close after, min")}
+            {field("sellByMin", "Sell within, min")}
           </div>
           <button type="button" className="link small" onClick={() => setForm(quickForm())} disabled={running}>
-            Use the quick demo values
+            Back to demo values
           </button>
         </details>
 
-        <p className="try-calc mono" aria-live="polite">
-          {typeof plan === "string" ? (
-            <span className="try-calc__bad">{plan}</span>
-          ) : (
-            <>
-              {plan.bags} × {fmtUnits(plan.terms.payoutPerBag)} = {fmtUnits(plan.terms.payoutPerBag * BigInt(plan.bags))} tUSD locked
-              {feePerBag !== undefined && feePerBag > 0n && <>, plus a {fmtUnits(feePerBag * BigInt(plan.bags))} tUSD fee</>}
-            </>
-          )}
+        {/* The one place the numbers are checked: an error, or the fee. */}
+        <p className="try-calc" aria-live="polite">
+          {typeof plan === "string" ? <span className="try-bad">{plan}</span> : fee > 0n && <>Fee: {fmtUnits(fee)} tUSD</>}
         </p>
 
         <ActionButton
           label={
             typeof plan === "string"
-              ? "Lock the money and print the tags"
-              : `Lock ${fmtUnits(plan.terms.payoutPerBag * BigInt(plan.bags))} tUSD and print ${plan.bags} tag${plan.bags === 1 ? "" : "s"}`
+              ? "Lock and print"
+              : `Lock ${fmtUnits(plan.terms.payoutPerBag * BigInt(plan.bags))} tUSD, print ${plan.bags} tag${plan.bags === 1 ? "" : "s"}`
           }
           action={register}
           onRun={runRegister}
-          blocked={typeof plan === "string" ? "Fix the numbers above first" : undefined}
+          // Empty: the line above already says what to fix.
+          blocked={typeof plan === "string" ? "" : undefined}
         />
+
+        <details className="try-fold try-how">
+          <summary>How it works</summary>
+          <ul>
+            <li>Each bag gets a secret code, printed inside the bag.</li>
+            <li>The payout for every bag is locked before any sale.</li>
+            <li>A farmer types the code to get a cover. A code works once.</li>
+            <li>Part of a payout is paid at once; the rest vests.</li>
+            <li>When the claim windows end, close the batch to get back the unpaid money.</li>
+          </ul>
+        </details>
       </section>
 
       <section className="try-main" aria-labelledby="batches-title">
@@ -321,11 +326,11 @@ export function Company(props: Props) {
         </h2>
         {session.batches.length === 0 ? (
           <>
-            <p className="muted">One tag per bag prints here once the money is locked.</p>
+            <p className="muted">Your tags print here.</p>
             <ul className="try-sheet try-sheet--ghost" aria-hidden="true">
               {Array.from({ length: ghosts }, (_, i) => (
                 <li key={i}>
-                  <MiniTag name={`Bag ${i + 1}`} state="Not printed" tone="used" />
+                  <MiniTag name={`Bag ${i + 1}`} state="" tone="used" />
                 </li>
               ))}
             </ul>
