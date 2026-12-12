@@ -1,0 +1,493 @@
+/* Check: four claims, ruled like a form. Each box ticks only when its check
+   has passed: the tick draws itself in, and results open under the claim.
+   Also styles the lender check (VerifyCover), CheckPayout and LotCard. */
+
+.check-head {
+  max-width: 46rem;
+  margin-bottom: var(--space-12);
+}
+
+.check-head .lede {
+  margin-top: var(--space-4);
+}
+
+/* ---------- one claim per row ---------- */
+
+.check-row {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  grid-template-areas:
+    "box claim  control"
+    ".   how    control"
+    ".   result result";
+  column-gap: var(--space-4);
+  padding-block: var(--space-6);
+  border-top: 1px solid var(--ink);
+}
+
+.check-row:last-child {
+  border-bottom: 1px solid var(--ink);
+}
+
+.check-box {
+  grid-area: box;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: 0.25rem;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  transition: border-color 0.3s var(--ease);
+}
+
+.check-box svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: var(--ok);
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.45s var(--ease) 0.1s;
+}
+
+.check-row[data-pass] .check-box {
+  border-color: var(--ok);
+  animation: check-pop 0.4s var(--spring);
+}
+
+.check-row[data-pass] .check-box svg {
+  stroke-dashoffset: 0;
+}
+
+.check-claim {
+  grid-area: claim;
+  font-size: var(--text-xl);
+  text-wrap: balance;
+}
+
+.check-how {
+  grid-area: how;
+  max-width: 40rem;
+  margin-top: var(--space-2);
+  color: var(--soft);
+  text-wrap: pretty;
+}
+
+.check-control {
+  grid-area: control;
+  align-self: center;
+  justify-self: end;
+}
+
+/* An input with its button, and an optional example under them. */
+.check-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-2) var(--space-3);
+  width: min(100%, 32rem);
+}
+
+.check-field {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.check-example {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.check-example:disabled {
+  color: var(--soft);
+  cursor: not-allowed;
+}
+
+.check-result {
+  grid-area: result;
+  min-width: 0;
+}
+
+.check-result:not(:empty) {
+  margin-top: var(--space-4);
+}
+
+.check-result > *,
+.check-result > [aria-live] > * {
+  animation: check-open 0.45s var(--ease) both;
+}
+
+.check-result > * + * {
+  margin-top: var(--space-4);
+}
+
+.check-say {
+  max-width: 44rem;
+  font-size: var(--text-lg);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.check-say--ok {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.check-break {
+  overflow-wrap: anywhere;
+}
+
+/* ---------- the real contract ---------- */
+
+.check-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2) var(--space-6);
+  max-width: 44rem;
+  padding: var(--space-4) var(--space-6);
+  background: var(--paper);
+  border-radius: var(--radius-lg);
+}
+
+.check-facts dt {
+  color: var(--soft);
+}
+
+.check-facts dd {
+  min-width: 0;
+}
+
+.check-hash {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+/* ---------- a farmer's covers ---------- */
+
+.check-covers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6) var(--space-4);
+}
+
+.check-covers li {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+}
+
+/* ---------- seed lots ---------- */
+
+.check-note {
+  max-width: 44rem;
+}
+
+.check-lots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 32rem), 1fr));
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.check-lot {
+  --lot: var(--soft);
+  min-width: 0;
+  padding: var(--space-6);
+  background: var(--paper);
+  border-left: 5px solid var(--lot);
+  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+}
+
+.check-lot--flagged {
+  --lot: var(--no);
+}
+
+.check-lot--healthy {
+  --lot: var(--ok);
+}
+
+.check-lot__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-2) var(--space-6);
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.check-lot__title {
+  min-width: 0;
+}
+
+.check-lot__kicker {
+  font-size: var(--text-sm);
+  color: var(--soft);
+}
+
+.check-lot__name {
+  font-size: var(--text-lg);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.check-lot__stamps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.check-lot__status {
+  color: var(--lot);
+}
+
+.check-lot__demo {
+  color: var(--soft);
+  border-style: dashed;
+  rotate: 2deg;
+}
+
+.check-lot__score {
+  line-height: 0.9;
+  color: var(--lot);
+  font-variant-numeric: tabular-nums;
+}
+
+.check-lot__num {
+  font-size: clamp(2.75rem, 2.2rem + 2vw, 4rem);
+  font-weight: 800;
+  font-stretch: 72%;
+  letter-spacing: -0.02em;
+}
+
+.check-lot__of {
+  font: 500 var(--text-sm) var(--font-mono);
+  color: var(--soft);
+}
+
+.check-lot__score--none {
+  font-weight: 600;
+  color: var(--soft);
+}
+
+.check-lot__sentence {
+  font-size: var(--text-lg);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.check-lot__facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-3) 0 var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.check-lot__facts dt {
+  color: var(--soft);
+}
+
+.check-lot__facts dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.check-lot__field {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px dashed var(--line);
+  animation: check-open 0.45s var(--ease) both;
+}
+
+.check-lot__field-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.check-lot__field-head .link {
+  margin-left: auto;
+}
+
+/* the green-up strip chart: one dot per field */
+.check-chart {
+  margin-bottom: var(--space-2);
+  overflow-x: auto;
+}
+
+.check-chart__svg {
+  width: 100%;
+  min-width: 26rem;
+  height: auto;
+  aspect-ratio: 640 / 156;
+  overflow: visible;
+}
+
+.check-chart__green {
+  fill: color-mix(in srgb, var(--ok) 10%, transparent);
+}
+
+.check-chart__rise {
+  stroke: var(--ok);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+
+.check-chart__axis {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.check-chart__note,
+.check-chart__tick {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  fill: var(--soft);
+}
+
+.check-chart__note {
+  fill: var(--ok);
+}
+
+.check-chart__row {
+  font-size: 14px;
+  font-weight: 600;
+  fill: var(--ink);
+}
+
+.check-dot {
+  cursor: pointer;
+  outline: none;
+}
+
+.check-dot circle {
+  stroke: var(--paper);
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: scale var(--fast) var(--ease);
+}
+
+.check-dot--greened circle {
+  fill: var(--ok);
+}
+
+.check-dot--bare circle {
+  fill: var(--no);
+}
+
+.check-dot--unknown circle {
+  fill: var(--paper);
+  stroke: var(--soft);
+}
+
+.check-dot:hover circle,
+.check-dot--picked circle {
+  scale: 1.3;
+  stroke: var(--ink);
+}
+
+.check-dot:focus-visible circle,
+.check-dot--picked circle {
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+
+/* ---------- narrower screens: the control and result go under the claim ---------- */
+
+@media (max-width: 64rem) {
+  .check-row {
+    grid-template-columns: 1.5rem minmax(0, 1fr);
+    grid-template-areas:
+      "box     claim"
+      ".       how"
+      "control control"
+      "result  result";
+  }
+
+  .check-control {
+    justify-self: start;
+    margin-top: var(--space-4);
+  }
+
+  .check-form {
+    width: 100%;
+  }
+}
+
+@media (max-width: 30rem) {
+  .check-form {
+    grid-template-columns: 1fr;
+  }
+
+  .check-form .btn {
+    justify-self: start;
+  }
+
+  .check-facts,
+  .check-lot__facts {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .check-facts {
+    padding: var(--space-4);
+  }
+
+  .check-facts dd + dt,
+  .check-lot__facts dd + dt {
+    margin-top: var(--space-2);
+  }
+
+  .check-lot {
+    padding: var(--space-4);
+  }
+}
+
+@keyframes check-pop {
+  40% {
+    scale: 1.18;
+  }
+}
+
+@keyframes check-open {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .check-row[data-pass] .check-box,
+  .check-result > *,
+  .check-result > [aria-live] > *,
+  .check-lot__field {
+    animation: none;
+  }
+
+  .check-box svg {
+    transition: none;
+  }
+}
+
+.check-lot__how > summary {
+  cursor: pointer;
+  color: var(--ink);
+}
+
+.check-lot__how > p {
+  margin-top: var(--space-2);
+}
