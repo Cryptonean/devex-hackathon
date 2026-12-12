@@ -346,9 +346,9 @@ export function Player({ source, paused, hold, onPick, restart, onEnd }: PlayerP
       <div className="demo-side">
         <StepByStep chapter={chapter} steps={shown} />
         <div className="demo-sound">
-          <button type="button" className={`demo-sound__btn${voice.on ? " is-on" : ""}`} onClick={voice.toggle}>
+          <button type="button" className={`demo-sound__btn${voice.on ? " is-on" : ""}`} aria-pressed={voice.on} onClick={voice.toggle}>
             <Icon name={voice.on ? "sound" : "mute"} />
-            {voice.on ? "Sound on" : "Sound off"}
+            {voice.on ? "Voice on" : "Turn on the voice"}
           </button>
           <small>Voice by ElevenLabs</small>
         </div>

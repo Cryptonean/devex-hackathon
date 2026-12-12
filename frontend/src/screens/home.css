@@ -63,6 +63,20 @@
   font-size: max(1.0625rem, 1.18 * var(--u));
 }
 
+/* The first thing to click: a play button. */
+.home__play {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.8em 1.3em 0.8em 1.05em;
+}
+
+.home__play-ic {
+  width: 1.1em;
+  height: 1.1em;
+  fill: currentColor;
+}
+
 /* "Built on Cardano": the official logo, unaltered, in Cardano blue, with ® at
    its top right and clear space around it; never smaller than our wordmark. */
 .home__chain {

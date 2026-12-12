@@ -114,7 +114,10 @@ export function Home() {
           </h1>
           <p className="home__lede">Locked before the seed is sold. Checked from space if it fails. Paid to the farmer in minutes.</p>
           <div className="home__cta">
-            <a className="btn" href="#demo/replay">
+            <a className="btn home__play" href="#demo/replay">
+              <svg className="home__play-ic" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 5.5v13l11-6.5z" />
+              </svg>
               Watch a real run <small>1½ min</small>
             </a>
             <a className="link home__live" href="#demo/live">
