@@ -1,0 +1,216 @@
+/* Chapter 2, "Tie the cover". Lengths in em of the stage (61em x 43em). */
+
+/* ---------- the seed bag, its code slip tucked inside ---------- */
+
+.cx-c2-bag {
+  display: block;
+  width: 15em;
+  height: 24.6em;
+  margin-top: 2em;
+  overflow: visible;
+}
+
+.cx-c2-bag text {
+  font-family: var(--font);
+}
+
+.cx-c2-bag .cx-c2-mono {
+  font-family: var(--font-mono);
+}
+
+.cx-c2-slip {
+  transform: translateY(36px);
+  transition: transform 0.7s var(--spring);
+}
+
+.cx-c2-bag.is-open .cx-c2-slip {
+  transform: translateY(-22px);
+}
+
+/* ---------- the farmer's phone ---------- */
+
+.cx-c2-phone {
+  position: absolute;
+  left: 19.5em;
+  top: 7em;
+  width: 13em;
+  height: 24.5em;
+  border: 0.4em solid var(--ink);
+  border-radius: 2em;
+  background: var(--paper);
+  padding: 2.6em 1em 1em;
+  display: grid;
+  align-content: start;
+  gap: 0.7em;
+}
+
+.cx-c2-phone::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0.8em;
+  width: 3.4em;
+  height: 0.45em;
+  margin-left: -1.7em;
+  border-radius: 0.3em;
+  background: var(--ink);
+}
+
+.cx-c2-app {
+  font-size: 1.25em;
+  font-weight: 800;
+  font-stretch: 72%;
+}
+
+.cx-c2-l {
+  font-size: 0.9em;
+  color: var(--soft);
+}
+
+/* The label is longer than the sketch's made-up code: a smaller font keeps the
+   sketch's box (2.5em high, 0.5em x 0.55em padding) with every size / 0.85. */
+.cx-c2-in {
+  height: 2.94em;
+  border: 0.14em solid var(--line);
+  border-radius: 0.41em;
+  padding: 0.59em 0.65em;
+  font: 600 0.85em var(--font-mono);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.cx-c2-in.is-typing::after {
+  content: "";
+  display: inline-block;
+  width: 0.5em;
+  height: 1em;
+  background: var(--ink);
+  vertical-align: -0.15em;
+  animation: cx-c2-blink 1s steps(1) infinite;
+}
+
+@keyframes cx-c2-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.cx-c2-btn {
+  font-size: 1em;
+  font-weight: 700;
+  text-align: center;
+  background: var(--band);
+  color: var(--band-ink);
+  border-radius: 0.35em;
+  padding: 0.65em;
+}
+
+.cx-c2-btn.is-pressed {
+  animation: cx-c2-press 0.3s;
+}
+
+@keyframes cx-c2-press {
+  50% {
+    scale: 0.93;
+  }
+}
+
+.cx-c2-ok {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  font-weight: 700;
+  color: var(--ok);
+  font-size: 1.1em;
+}
+
+.cx-c2-ok .cx-ic {
+  width: 1.3em;
+  height: 1.3em;
+  stroke-width: 2.6;
+}
+
+/* A step that did not run here: said quietly, nothing drawn. */
+.cx-c2-skip {
+  position: absolute;
+  font: 500 0.95em var(--font-mono);
+  color: var(--soft);
+}
+
+/* "Covered" and "Not run here" share the phone's last line. */
+.cx-c2-ok,
+.cx-c2-phone > .cx-c2-skip {
+  grid-area: 5 / 1;
+}
+
+.cx-c2-phone > .cx-c2-skip {
+  position: static;
+}
+
+/* ---------- the covers, hanging in the farmer's wallet ---------- */
+
+/* The hanger and the tag both take their font size from --tag-fs, so it is
+   1em here and the wrapper's font size scales the whole tag once. */
+.cx-tagwrap.cx-c2-hang {
+  --tag-fs: 1em;
+  font-size: 0.6em;
+}
+
+.cx-tagwrap.cx-c2-hang--small {
+  font-size: 0.4em;
+}
+
+/* The rain cover: a small blue tag tied under its cover. */
+.cx-c2-rain {
+  position: absolute;
+  left: 2em;
+  top: calc(100% + 2.2em);
+  width: 18em;
+  background: var(--rain-soft);
+  color: var(--rain-ink);
+  border-radius: 0.6em;
+  padding: 0.8em 1em;
+  display: flex;
+  gap: 0.7em;
+  align-items: center;
+  box-shadow: 0 0.8em 1.4em -0.8em rgba(18, 58, 92, 0.5);
+}
+
+.cx-c2-rain::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -2.2em;
+  width: 0.14em;
+  height: 2.2em;
+  background: var(--ink);
+}
+
+.cx-c2-rain .cx-ic {
+  width: 2.4em;
+  height: 2.4em;
+  stroke: var(--rain);
+}
+
+.cx-c2-rain b {
+  display: block;
+  font-size: 1.9em;
+  line-height: 1.1;
+}
+
+.cx-c2-rain span {
+  display: block;
+  font-size: 1.45em;
+  line-height: 1.2;
+}
+
+.cx-c2-clip {
+  animation: cx-c2-clip 0.6s var(--spring) both;
+}
+
+@keyframes cx-c2-clip {
+  from {
+    opacity: 0;
+    translate: 0 -3em;
+  }
+}

@@ -1,0 +1,112 @@
+/* Chapter 1, "Lock the money". Lengths in em of the stage (61em x 43em). */
+
+.cx-c1-faucet {
+  position: absolute;
+  left: 0;
+  top: 5em;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  font-size: 1.05em;
+  font-weight: 600;
+  padding: 0.5em 0.9em;
+  border-radius: 99em;
+  background: color-mix(in srgb, var(--money) 32%, var(--paper));
+}
+
+/* Under the vault: 22em and 30em of the stage, written in this text's own em. */
+.cx-c1-under {
+  position: absolute;
+  left: calc(22em / 1.25);
+  top: calc(30em / 1.25);
+  font-size: 1.25em;
+  font-weight: 700;
+}
+
+.cx-c1-under small {
+  display: block;
+  font-size: 0.82em;
+  font-weight: 500;
+  color: var(--soft);
+}
+
+.cx-c1-fee {
+  position: absolute;
+  left: 0;
+  top: 18.6em;
+  font: 500 1em var(--font-mono);
+  color: var(--soft);
+}
+
+/* A step that did not run here: said quietly, nothing drawn. */
+.cx-c1-skip {
+  position: absolute;
+  font: 500 1em var(--font-mono);
+  color: var(--soft);
+}
+
+/* The bag tags, printing up out of the vault's cells. */
+.cx-c1-printer {
+  position: absolute;
+  left: 22em;
+  top: 11.6em;
+  width: 39em;
+  height: 6.8em;
+  padding: 0 1.18em;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 0.5em;
+  align-items: end;
+  overflow: hidden;
+}
+
+.cx-c1-mt {
+  height: 6.2em;
+  filter: drop-shadow(0 0.3em 0.4em rgba(10, 30, 18, 0.2));
+  translate: 0 115%;
+  transition: translate 0.55s var(--spring);
+}
+
+.cx-c1-mt.is-out {
+  translate: 0 0;
+}
+
+.cx-c1-mt > div {
+  height: 100%;
+  background: var(--tag);
+  clip-path: polygon(20% 0, 80% 0, 100% 13%, 100% 100%, 0 100%, 0 13%);
+  text-align: center;
+}
+
+.cx-c1-mt i {
+  display: block;
+  position: relative;
+  height: 2.3em;
+  background: var(--band);
+}
+
+.cx-c1-mt i::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0.55em;
+  width: 0.7em;
+  height: 0.7em;
+  margin-left: -0.35em;
+  border-radius: 50%;
+  background: var(--page);
+}
+
+.cx-c1-mt b {
+  display: block;
+  font-size: 0.95em;
+  margin-top: 0.35em;
+  font-stretch: 80%;
+}
+
+.cx-c1-mt span {
+  display: block;
+  font: 500 0.7em var(--font-mono);
+  color: var(--tag-soft);
+  letter-spacing: 0.1em;
+}
