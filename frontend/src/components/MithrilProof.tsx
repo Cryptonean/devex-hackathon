@@ -17,9 +17,11 @@ const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFra
 
 function useProof() {
   const [state, setState] = useState<State>({ status: "idle" });
-  const prove = async (txHash: string) => {
+  const prove = async (txHash: string): Promise<Proof> => {
     setState({ status: "running" });
-    setState(await proveTx(txHash));
+    const proof = await proveTx(txHash);
+    setState(proof);
+    return proof;
   };
   const reset = () => setState({ status: "idle" });
   return { state, prove, reset };
@@ -93,9 +95,7 @@ function ProofView({ state, onRetry }: { state: State; onRetry: () => void }) {
   if (state.status !== "certified") return null;
   return (
     <div className="mithril mithril--ok">
-      <p className="mithril__headline">
-        <span aria-hidden="true">✅ </span>This transaction is on Cardano
-      </p>
+      <p className="mithril__headline">This transaction is on Cardano</p>
       <p className="small">
         Your browser checked it itself: stake pools signed a set of preprod transactions that holds this one, and their
         signatures lead back to Mithril's genesis key. No need to trust Seedproof, Demeter or Cardanoscan. It proves the
@@ -108,7 +108,7 @@ function ProofView({ state, onRetry }: { state: State; onRetry: () => void }) {
           <NewTabLink className="mono" href={certificateUrl(state.certificateHash)}>
             {shortHash(state.certificateHash)}
           </NewTabLink>{" "}
-          · <NewTabLink href={EXPLORER_URL}>Mithril explorer</NewTabLink>
+          (<NewTabLink href={EXPLORER_URL}>Mithril explorer</NewTabLink>)
         </dd>
         <dt>Epoch</dt>
         <dd className="mono">{state.epoch}</dd>
@@ -150,32 +150,34 @@ export function MithrilProof({ txHash }: { txHash: string }) {
   );
 }
 
-/** Paste any payout transaction hash and prove it. */
-export function CheckPayout() {
+/** Paste any payout transaction hash and prove it: a check row's control and result (see screens/Check.tsx). */
+export function CheckPayout({ onPass }: { onPass?: (proven: boolean) => void }) {
   const [text, setText] = useState("");
   const { state, prove, reset } = useProof();
   const running = state.status === "running";
   // A result belongs to the text it was proven from: drop it once the text changes.
   const edit = (next: string) => {
-    if (next !== text) reset();
+    if (next !== text) {
+      reset();
+      onPass?.(false);
+    }
     setText(next);
+  };
+  const run = async () => {
+    onPass?.(false);
+    onPass?.((await prove(text)).status === "certified");
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    void prove(text);
+    void run();
   };
   return (
-    <section className="proof-check" aria-labelledby="proof-check-title">
-      <h3 id="proof-check-title">Check any payout</h3>
-      <p className="small">
-        Paste a payout's transaction hash. Your browser proves it is on Cardano preprod with Mithril, from signatures of stake
-        pools, without asking Seedproof. Payouts are certified {CERTIFY_DELAY} after they land.
-      </p>
-      <form className="proof-check__form" onSubmit={submit}>
-        <label className="field field--wide">
-          <span className="field__label">Transaction hash</span>
+    <>
+      <form className="check-control check-form" onSubmit={submit}>
+        <label className="check-field">
+          <span className="field__label">Payout transaction hash</span>
           <input
-            className="mono"
+            className="input"
             value={text}
             onChange={(e) => edit(e.target.value)}
             disabled={running}
@@ -184,18 +186,16 @@ export function CheckPayout() {
             autoComplete="off"
           />
         </label>
-        <button type="submit" className="btn btn--primary" disabled={running || !text.trim()}>
+        <button type="submit" className="btn btn--sm" disabled={running || !text.trim()}>
           {running ? "Proving…" : "Prove with Mithril"}
         </button>
-      </form>
-      <p className="small proof-check__example">
-        <button type="button" className="link" disabled={running} onClick={() => edit(EXAMPLE_PAYOUT)}>
+        <button type="button" className="link small check-example" disabled={running} onClick={() => edit(EXAMPLE_PAYOUT)}>
           Use a real payout from 11 Dec 2026
         </button>
-      </p>
-      <div aria-live="polite">
-        <ProofView state={state} onRetry={() => void prove(text)} />
+      </form>
+      <div className="check-result" aria-live="polite">
+        <ProofView state={state} onRetry={() => void run()} />
       </div>
-    </section>
+    </>
   );
 }
