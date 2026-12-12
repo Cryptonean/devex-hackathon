@@ -1,0 +1,564 @@
+/* Chapter 4: the claim, the payout, the seed lot. Ported from the approved
+   sketch (seedproof-sketches/v4, "chapter 4"). Lengths in em of the stage;
+   only opacity, translate, scale and clip-path move. */
+
+.cx-c4 {
+  position: absolute;
+  inset: 0;
+}
+
+/* A stale beat lands on its end state at once: no CSS motion either. */
+.cx-c4-now *:not(.hanger__swing),
+.cx-c4-now *::before,
+.cx-c4-now *::after {
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+}
+
+/* ---------- the three scenes ---------- */
+
+.cx-c4-scene {
+  position: absolute;
+  inset: 0;
+  transition:
+    opacity 0.5s,
+    translate 0.5s var(--ease);
+}
+
+.cx-c4-scene.is-off {
+  opacity: 0;
+  translate: 0 1.5em;
+  pointer-events: none;
+}
+
+.cx-c4-scene.is-gone {
+  opacity: 0;
+  translate: 0 -1.5em;
+  pointer-events: none;
+}
+
+/* ---------- scene A: an evidence card per verifier ---------- */
+
+.cx-c4-ev {
+  position: absolute;
+  top: 2em;
+  width: 15.6em;
+  height: 30.5em;
+  isolation: isolate;
+  background: var(--paper);
+  border-radius: 0.9em;
+  padding: 1em;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  gap: 0.8em;
+  transition: translate 0.4s var(--ease);
+}
+
+/* Waiting: washed out by a veil of the page colour, which fades away. */
+.cx-c4-ev::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background: var(--page);
+  opacity: 0.62;
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+
+/* The lift's shadow, faded in rather than repainted. */
+.cx-c4-ev::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: 0 1.4em 2.6em -1.4em rgba(10, 30, 18, 0.55);
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.cx-c4-ev.is-active {
+  translate: 0 -0.6em;
+}
+
+.cx-c4-ev.is-active::before {
+  opacity: 1;
+}
+
+.cx-c4-ev.is-active::after,
+.cx-c4-ev.is-done::after {
+  opacity: 0;
+}
+
+.cx-c4-ev header {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.cx-c4-ev header b {
+  font-size: 1.25em;
+  font-weight: 700;
+}
+
+.cx-c4-ev header .cx-ic {
+  stroke: var(--band);
+}
+
+.cx-c4-st {
+  margin-left: auto;
+  font: 500 0.9em var(--font-mono);
+  color: var(--soft);
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  white-space: nowrap;
+}
+
+.cx-c4-st.is-rx {
+  color: var(--ink);
+}
+
+.cx-c4-st.is-rx::before {
+  content: "";
+  width: 0.55em;
+  height: 0.55em;
+  border-radius: 50%;
+  background: var(--band);
+  animation: cx-c4-rx 0.7s ease-in-out infinite;
+}
+
+@keyframes cx-c4-rx {
+  50% {
+    opacity: 0.2;
+    scale: 0.6;
+  }
+}
+
+.cx-c4-st.is-ok {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.cx-c4-st.is-no {
+  color: var(--no);
+  font-weight: 600;
+}
+
+.cx-c4-ev footer {
+  min-height: 4.6em;
+}
+
+.cx-c4-ev footer b {
+  display: block;
+  font-size: 1.3em;
+  font-weight: 700;
+  font-stretch: 88%;
+  line-height: 1.15;
+}
+
+.cx-c4-ev footer span {
+  color: var(--soft);
+}
+
+.cx-c4-ev footer > * {
+  opacity: 0;
+  translate: 0 0.4em;
+  transition:
+    opacity 0.35s,
+    translate 0.35s var(--ease);
+}
+
+.cx-c4-ev footer.is-on > * {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.cx-c4-ev footer.is-on span {
+  transition-delay: 0.15s;
+}
+
+/* A white scan line, top to bottom (the satellite and the photo). */
+.cx-c4-beam {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cx-c4-beam::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 0.3em;
+  background: #fff;
+  box-shadow: 0 0 1.4em 0.5em rgba(255, 255, 255, 0.75);
+}
+
+@keyframes cx-c4-beam {
+  0% {
+    translate: 0 0;
+    opacity: 1;
+  }
+  96% {
+    opacity: 1;
+  }
+  100% {
+    translate: 0 100%;
+    opacity: 0;
+  }
+}
+
+/* satellite: the real Sentinel-2 crops, after scanned in over before */
+.cx-c4-sat {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 0.4em;
+  overflow: hidden;
+  background: #0f1a12;
+}
+
+.cx-c4-sat__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.cx-c4-sat__after {
+  clip-path: inset(0 0 100% 0);
+}
+
+.cx-c4-sat.is-scan .cx-c4-sat__after {
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 2.2s linear;
+}
+
+.cx-c4-sat.is-scan .cx-c4-beam {
+  animation: cx-c4-beam 2.2s linear both;
+}
+
+.cx-c4-sat__pin {
+  position: absolute;
+  width: 3.6em;
+  height: 3.6em;
+  margin: -1.8em;
+  border-radius: 50%;
+  border: 0.22em solid #fff;
+  box-shadow: 0 0 0 0.1em rgba(0, 0, 0, 0.4);
+}
+
+.cx-c4-sat__pin::after {
+  content: "";
+  position: absolute;
+  inset: -0.22em;
+  border-radius: 50%;
+  border: 0.22em solid #fff;
+  opacity: 0;
+}
+
+.cx-c4-sat.is-pulse .cx-c4-sat__pin::after {
+  animation: cx-c4-pin 1s ease-out 2;
+}
+
+@keyframes cx-c4-pin {
+  from {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+    scale: 1.9;
+  }
+}
+
+.cx-c4-sat__date {
+  position: absolute;
+  left: 0.5em;
+  bottom: 0.5em;
+  font: 500 0.85em var(--font-mono);
+  background: rgba(15, 26, 18, 0.82);
+  color: #fff;
+  padding: 0.25em 0.55em;
+  border-radius: 0.3em;
+  transition: opacity 0.2s;
+}
+
+.cx-c4-sat__date--after,
+.cx-c4-sat.is-after .cx-c4-sat__date--before {
+  opacity: 0;
+}
+
+.cx-c4-sat.is-after .cx-c4-sat__date--after {
+  opacity: 1;
+}
+
+.cx-c4-sat__none {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1em;
+  text-align: center;
+  color: #cfdccb;
+  font-size: 0.95em;
+}
+
+/* photo: the farmer's real photo */
+.cx-c4-photo {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 0.4em;
+  overflow: hidden;
+  background: #0f1a12;
+}
+
+.cx-c4-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  scale: 1.08;
+  transition:
+    opacity 0.6s,
+    scale 1.2s var(--ease);
+}
+
+.cx-c4-photo.is-in img {
+  opacity: 1;
+  scale: 1;
+}
+
+/* the vision model's viewfinder corners */
+.cx-c4-photo__vf {
+  position: absolute;
+  inset: 0.7em;
+  opacity: 0;
+}
+
+.cx-c4-photo__vf::before,
+.cx-c4-photo__vf::after {
+  content: "";
+  position: absolute;
+  width: 1.6em;
+  height: 1.6em;
+  border: 0.2em solid #fff;
+}
+
+.cx-c4-photo__vf::before {
+  left: 0;
+  top: 0;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.cx-c4-photo__vf::after {
+  right: 0;
+  bottom: 0;
+  border-left: 0;
+  border-top: 0;
+}
+
+.cx-c4-photo.is-in .cx-c4-photo__vf {
+  opacity: 1;
+  transition: opacity 0.3s 0.4s;
+}
+
+.cx-c4-photo.is-scan .cx-c4-beam {
+  animation: cx-c4-beam 1.5s linear both;
+}
+
+/* ---------- the claim, the tag, the count ---------- */
+
+.cx-c4-chip {
+  position: absolute;
+  left: 49.6em;
+  top: 0.2em;
+  font-weight: 700;
+  background: var(--no);
+  color: #fff;
+  padding: 0.4em 0.8em;
+  border-radius: 0.4em;
+  rotate: -3deg;
+  opacity: 0;
+}
+
+.cx-c4-chip.is-on {
+  animation: cx-stamp 0.4s var(--spring) both;
+}
+
+/* The tag hangs from a nail at (55.5em, 4em): its wrap (half size) is 11em wide. */
+.cx-c4-tag {
+  position: absolute;
+  left: 50em;
+  top: 4em;
+}
+
+.cx-c4-burned {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+/* The tag is drawn at half size: its outline's words would be too small to read. */
+.cx-c4-burned b {
+  font-size: 3.2em;
+}
+
+.cx-c4-burned span {
+  font-size: 2em;
+}
+
+.cx-c4-quorum {
+  position: absolute;
+  left: 48.6em;
+  top: 20.6em;
+  width: 13em;
+  text-align: center;
+  font-weight: 700;
+  transition: opacity 0.3s;
+}
+
+.cx-c4-quorum > span {
+  font-size: 1.2em;
+}
+
+.cx-c4-quorum small {
+  display: block;
+  font-weight: 500;
+  color: var(--soft);
+  font-size: 1em;
+}
+
+.cx-c4-quorum.is-ok > span {
+  color: var(--ok);
+}
+
+.cx-c4-quorum.is-gone {
+  opacity: 0;
+}
+
+/* ---------- scene B: the payout ---------- */
+
+.cx-c4-arrow {
+  position: absolute;
+  left: 0;
+  top: 14.5em;
+  font-size: 1.05em;
+  font-weight: 600;
+  color: var(--soft);
+}
+
+/* ---------- scene C: the seed lot ---------- */
+
+.cx-c4-map {
+  position: absolute;
+  left: 0;
+  top: 2.5em;
+  width: 27em;
+  height: 27em;
+  background: color-mix(in srgb, var(--band) 9%, var(--paper));
+  border-radius: 0.9em;
+  overflow: hidden;
+}
+
+.cx-c4-map i {
+  position: absolute;
+  width: 1.9em;
+  height: 1.9em;
+  margin: -0.95em;
+  border-radius: 50%;
+  scale: 0;
+  transition: scale 0.4s var(--spring);
+}
+
+.cx-c4-map i.is-in {
+  scale: 1;
+}
+
+/* Each field coloured by the verifier's own verdict on it. */
+.cx-c4-dot--greened {
+  background: #3e8e41;
+}
+
+.cx-c4-dot--bare {
+  background: #8a6a47;
+}
+
+.cx-c4-dot--unknown {
+  background: #b9c2b4;
+}
+
+.cx-c4-dot--lot {
+  box-shadow:
+    0 0 0 0.22em var(--paper),
+    0 0 0 0.5em var(--no);
+}
+
+.cx-c4-map .cx-c4-dot--me {
+  box-shadow:
+    0 0 0 0.22em var(--paper),
+    0 0 0 0.5em var(--no),
+    0 0 0 1.1em color-mix(in srgb, var(--no) 25%, transparent);
+}
+
+.cx-c4-side {
+  position: absolute;
+  left: 29.5em;
+  top: 3em;
+  width: 18em;
+}
+
+.cx-c4-side h4 {
+  font-size: 1.5em;
+  font-weight: 800;
+  font-stretch: 80%;
+}
+
+.cx-c4-side p {
+  font-size: 1.1em;
+  margin-top: 0.9em;
+  display: flex;
+  gap: 0.6em;
+  align-items: center;
+}
+
+.cx-c4-side p[hidden] {
+  display: none;
+}
+
+.cx-c4-key {
+  width: 1.1em;
+  height: 1.1em;
+  border-radius: 50%;
+  flex: none;
+  background: #3e8e41;
+}
+
+.cx-c4-key--lot {
+  background: #8a6a47;
+  box-shadow:
+    0 0 0 0.18em var(--paper),
+    0 0 0 0.4em var(--no);
+}
+
+.cx-c4-side .cx-stamp {
+  position: static;
+  display: inline-block;
+  margin-top: 1em;
+}
+
+/* A lot status that is neither flagged nor healthy (too early, unclear). */
+.cx-c4-side .cx-c4-stamp--quiet {
+  color: var(--soft);
+  border-color: var(--soft);
+}
