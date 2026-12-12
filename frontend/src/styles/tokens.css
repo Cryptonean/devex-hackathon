@@ -49,7 +49,8 @@
   --space-16: 4rem;
 
   --gutter: clamp(1.25rem, 4vw, 3.5rem);
-  --max: 1240px;
+  /* 1240px on a laptop; on larger screens the page grows with them (up to 1800px). */
+  --max: min(1800px, max(1240px, 86vw));
   --radius: 6px;
   --radius-lg: 12px;
 
