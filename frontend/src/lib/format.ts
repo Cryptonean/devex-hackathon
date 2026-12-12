@@ -30,3 +30,12 @@ export function fmtCountdown(ms: number): string {
 
 export const shortHash = (h: string, n = 8) => (h.length > n * 2 + 1 ? `${h.slice(0, n)}…${h.slice(-n)}` : h);
 export const txLink = (hash: string) => `https://preprod.cardanoscan.io/transaction/${hash}`;
+
+/** Hex that spells plain text ("44656d6f206c6f742041") reads as that text ("Demo lot A"); other hex is shortened. */
+export function readableName(hex: string, n = 12): string {
+  if (/^(?:[0-9a-f]{2})+$/i.test(hex)) {
+    const text = String.fromCharCode(...(hex.match(/../g) ?? []).map((b) => parseInt(b, 16)));
+    if (/^[\x20-\x7e]+$/.test(text) && /[a-z]/i.test(text)) return text;
+  }
+  return shortHash(hex, n);
+}
