@@ -1,0 +1,190 @@
+/* Home: the sentence on the left; CIP-113 large behind the tag on the right.
+   The stage is a size container, so the letters and the tag scale together. */
+
+.home__hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: var(--space-8) clamp(var(--space-6), 4vw, var(--space-16));
+  align-items: center;
+  padding-block: var(--space-4) var(--space-8);
+}
+
+.home__title {
+  font-size: var(--text-hero);
+  max-width: 9.5em;
+}
+
+.home__lede {
+  margin-top: var(--space-6);
+  max-width: 31em;
+  font-size: var(--text-lg);
+  line-height: 1.45;
+  color: var(--soft);
+  text-wrap: pretty;
+}
+
+.home__cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+  margin-top: var(--space-8);
+}
+
+.home__live {
+  font-size: var(--text-lg);
+}
+
+.home__fine {
+  margin-top: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--soft);
+}
+
+.home__right {
+  container-type: inline-size;
+}
+
+.home__stage {
+  --tag-fs: clamp(11px, 2.17cqi, 15px);
+  position: relative;
+  font-size: var(--tag-fs);
+  height: max(90cqi, calc(24cqi + 31em));
+}
+
+.home__giant {
+  position: absolute;
+  left: 0;
+  top: 4cqi;
+  width: 100%;
+  margin: 0;
+  font-size: 36.7cqi;
+  font-weight: 900;
+  font-stretch: 62%;
+  line-height: 0.8;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--ink);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The nail sits between the P and the hyphen, just above the letters; the tag
+   hangs over the lower third of them. */
+.home__hang {
+  --len: calc(22.6cqi + 1.9em);
+  position: absolute;
+  top: 1cqi;
+  left: calc(46.4% - 11em);
+}
+
+/* One quiet entrance: the letters settle, then the tag drops onto its string. */
+.home__giant {
+  animation: home-letters 0.9s var(--ease) both;
+}
+
+.home__hang .hanger__item {
+  animation: home-drop 1s var(--spring) 0.35s both;
+}
+
+@keyframes home-letters {
+  from {
+    opacity: 0;
+    translate: 0 0.06em;
+  }
+}
+
+@keyframes home-drop {
+  from {
+    opacity: 0;
+    translate: 0 -2.5em;
+  }
+}
+
+/* ---------- the life of a cover ---------- */
+
+.home__life {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-6) var(--space-12);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--line);
+}
+
+.home__states {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.home__state {
+  position: relative;
+  padding-left: 1.6em;
+  color: var(--soft);
+}
+
+.home__state::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.4em;
+  width: 0.85em;
+  height: 0.85em;
+  border-radius: 50%;
+  border: 2px solid var(--band);
+}
+
+.home__state b {
+  display: block;
+  font-size: 1.2rem;
+  font-weight: 700;
+  font-stretch: 80%;
+  color: var(--ink);
+}
+
+.home__state span {
+  font-size: var(--text-sm);
+}
+
+.home__sum {
+  text-align: right;
+}
+
+.home__sum b {
+  display: block;
+  font-size: 1.6rem;
+  font-weight: 600;
+}
+
+.home__sum span {
+  font-size: var(--text-sm);
+  color: var(--soft);
+}
+
+@media (max-width: 900px) {
+  .home__hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home__life {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home__sum {
+    text-align: left;
+  }
+}
+
+@media (max-width: 640px) {
+  .home__states {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home__giant,
+  .home__hang .hanger__item {
+    animation: none;
+  }
+}
