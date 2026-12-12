@@ -1,10 +1,13 @@
+import { useLayoutEffect, useRef, useState } from "react";
+
 import { Hanging, Tag } from "../components/tag/Tag";
 import { DEMO_BAGS, demoTerms } from "../lib/autoplay";
 import { fmtUnits } from "../lib/format";
 import "./home.css";
 
-// The first screen: one sentence on the left; on the right, CIP-113 written
-// large behind the cover tag, which swings in front of it.
+// The first screen: one sentence on the left; on the right the cover tag,
+// still, with CIP-113 large behind it and a straight line from each piece of
+// Cardano it is built on to the part of the tag that piece makes real.
 
 const TERMS = demoTerms(0);
 const LOCKED = TERMS.payoutPerBag * BigInt(DEMO_BAGS);
@@ -12,9 +15,10 @@ const LOCKED = TERMS.payoutPerBag * BigInt(DEMO_BAGS);
 const ROWS: [string, string][] = [
   ["Lot", "GreenSeed demo"],
   ["Bag", `1 of ${DEMO_BAGS}`],
+  // The bag's secret code is never shown: only its form.
+  ["Code", "SP1-••••-0-••••"],
   ["Pays", `${fmtUnits(TERMS.payoutPerBag)} tUSD`],
   ["Held by", "the farmer"],
-  ["Transfers", "refused"],
 ];
 
 const LIFE = [
@@ -25,18 +29,89 @@ const LIFE = [
   { name: "Paid", says: "token burned" },
 ];
 
+type Side = "l" | "r";
+/** Where the line meets its part: its outer edge, its centre (a hole), or the start of its words. */
+type Meet = "edge" | "centre" | "words";
+type Callout = { name: string; says: string; side: Side; meet: Meet; part: (tag: HTMLElement) => Element | null | undefined };
+
+const row = (tag: HTMLElement, label: string, cell: "dt" | "dd") =>
+  [...tag.querySelectorAll(".tag__row")].find((r) => r.querySelector("dt")?.textContent === label)?.querySelector(cell);
+
+const CALLOUTS: Callout[] = [
+  { name: "CIP-113", says: "the cover can't move or be sold", side: "r", meet: "edge", part: (t) => t.querySelector(".tag__band") },
+  { name: "Mithril", says: "the payout, proved in your browser", side: "r", meet: "edge", part: (t) => row(t, "Pays", "dd") },
+  { name: "Earth data", says: "satellite and rain, read live", side: "r", meet: "centre", part: (t) => t.querySelectorAll(".punch i")[2] },
+  { name: "Merkle proof", says: `${DEMO_BAGS} bag codes, one root on chain`, side: "l", meet: "edge", part: (t) => row(t, "Code", "dt") },
+  { name: "Multi-signer", says: "2 of 3 verifiers must sign", side: "l", meet: "centre", part: (t) => t.querySelectorAll(".punch i")[0] },
+  { name: "Aiken", says: "every rule, one contract", side: "l", meet: "words", part: (t) => t.querySelector(".tag__foot") },
+];
+
+/** Px between the part and the ring, so the ring never covers a letter. */
+const CLEAR = 8;
+/** Labels on one side never sit closer than this (px): their lines stay straight when there is room. */
+const LABEL_GAP = 50;
+
+type Drawn = { x: number; y: number; to: number; labelY: number };
+
+/** Each callout's line, measured from where the tag's parts really are. */
+function useCallouts(stage: React.RefObject<HTMLDivElement>, tag: React.RefObject<HTMLDivElement>) {
+  const [drawn, setDrawn] = useState<Drawn[]>([]);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const s = stage.current;
+      const t = tag.current;
+      if (!s || !t) return;
+      const box = s.getBoundingClientRect();
+      const lines = CALLOUTS.map((c): Drawn | undefined => {
+        const el = c.part(t);
+        if (!el) return undefined;
+        let r = el.getBoundingClientRect();
+        if (c.meet === "words") {
+          const words = document.createRange();
+          words.selectNodeContents(el);
+          r = words.getBoundingClientRect();
+        }
+        const y = r.top + r.height / 2 - box.top;
+        const out = c.side === "l" ? -1 : 1;
+        const x =
+          c.meet === "centre" ? r.left + r.width / 2 - box.left : (c.side === "l" ? r.left : r.right) - box.left + (el.matches(".tag__band") ? 0 : out * CLEAR);
+        const col = s.querySelector<HTMLElement>(`.home__col--${c.side}`);
+        const to = col ? (c.side === "l" ? col.offsetLeft + col.offsetWidth : col.offsetLeft) : x;
+        return { x, y, to, labelY: y };
+      });
+      // Keep each side's labels apart; a label pushed down gets a slanted line.
+      for (const side of ["l", "r"] as const) {
+        const mine = CALLOUTS.map((c, i) => (c.side === side ? lines[i] : undefined))
+          .filter((d): d is Drawn => d !== undefined)
+          .sort((a, b) => a.y - b.y);
+        mine.forEach((d, i) => {
+          if (i > 0) d.labelY = Math.max(d.y, mine[i - 1].labelY + LABEL_GAP);
+        });
+      }
+      setDrawn(lines.map((d) => d ?? { x: 0, y: 0, to: 0, labelY: -999 }));
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    if (stage.current) watch.observe(stage.current);
+    void document.fonts?.ready.then(measure);
+    return () => watch.disconnect();
+  }, [stage, tag]);
+  return drawn;
+}
+
 export function Home() {
+  const stage = useRef<HTMLDivElement>(null);
+  const tag = useRef<HTMLDivElement>(null);
+  const drawn = useCallouts(stage, tag);
+
   return (
     <div className="home">
       <section className="home__hero" aria-labelledby="home-title">
         <div className="home__copy">
           <h1 id="home-title" className="home__title">
-            Crop cover, tied to the seed bag.
+            Insurance, built into every seed bag.
           </h1>
-          <p className="home__lede">
-            The seed company locks the payout before the bag is sold. The farmer's cover is a CIP-113 token that can't be sold
-            or moved. If the seed fails, two of three verifiers release the money.
-          </p>
+          <p className="home__lede">Locked before the seed is sold. Checked from space if it fails. Paid to the farmer in minutes.</p>
           <div className="home__cta">
             <a className="btn" href="#demo/replay">
               Watch a real run <small>1½ min</small>
@@ -45,17 +120,42 @@ export function Home() {
               Run it live, 6½ min
             </a>
           </div>
-          <p className="home__fine">The replay is a real preprod run. Every link opens its real transaction.</p>
         </div>
 
         <div className="home__right">
-          <div className="home__stage">
+          <div className="home__stage" ref={stage}>
             <p className="home__giant" aria-hidden="true">
               CIP-113
             </p>
-            <Hanging className="home__hang">
-              <Tag rows={ROWS} />
-            </Hanging>
+            <div className="home__tag" ref={tag}>
+              <Hanging swing={false}>
+                <Tag rows={ROWS} />
+              </Hanging>
+            </div>
+            <i className="home__col home__col--l" aria-hidden="true" />
+            <i className="home__col home__col--r" aria-hidden="true" />
+            <svg className="home__lines" aria-hidden="true">
+              {drawn.map((d, i) =>
+                d.labelY < 0 ? null : (
+                  <g key={CALLOUTS[i].name}>
+                    <line x1={d.x} y1={d.y} x2={d.to} y2={d.labelY} />
+                    <circle cx={d.x} cy={d.y} r={4.5} />
+                  </g>
+                ),
+              )}
+            </svg>
+            <ul className="home__built" aria-label="What the cover is built on">
+              {CALLOUTS.map((c, i) => (
+                <li
+                  key={c.name}
+                  className={`home__callout home__callout--${c.side}`}
+                  style={drawn[i] && drawn[i].labelY >= 0 ? { top: drawn[i].labelY } : { visibility: "hidden" }}
+                >
+                  <b>{c.name}</b>
+                  <span>{c.says}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       </section>

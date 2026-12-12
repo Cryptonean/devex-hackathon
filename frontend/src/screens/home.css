@@ -1,23 +1,51 @@
-/* Home: the sentence on the left; CIP-113 large behind the tag on the right.
-   The stage is a size container, so the letters and the tag scale together. */
+/* Home: the sentence on the left; on the right the still cover tag, CIP-113
+   large behind it, and six callouts with straight lines to its parts.
+   Desktop only. Everything is sized in --u, which grows with the screen (its
+   width and its height), so Home fills one screen on a laptop or a big monitor. */
 
+.sheet--home {
+  padding-bottom: var(--space-6);
+}
+
+.home {
+  --home-w: min(100vw - 2 * var(--gutter), var(--max));
+  --u: min(calc(var(--home-w) / 86), calc((100svh - var(--nav-h, 5rem) - 3rem) / 55));
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-height: calc(100svh - var(--nav-h, 5rem) - 2 * var(--space-6));
+}
+
+/* The stage is 58u wide and may reach into the right margin, as in the sketch. */
 .home__hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-  gap: var(--space-8) clamp(var(--space-6), 4vw, var(--space-16));
+  grid-template-columns: minmax(0, 1fr) calc(58 * var(--u));
+  gap: calc(3 * var(--u));
   align-items: center;
-  padding-block: var(--space-4) var(--space-8);
+  align-self: start;
+  margin-right: calc(-1 * min(6 * var(--u), var(--gutter) - 0.5rem));
+  padding-block: var(--space-2) calc(1.5 * var(--u));
+}
+
+/* Instrument Serif: the one place the app speaks like an institution.
+   Sized to its column too, so "every seed bag." stays on one line. */
+.home__copy {
+  container-type: inline-size;
 }
 
 .home__title {
-  font-size: var(--text-hero);
-  max-width: 9.5em;
+  font-family: var(--font-display);
+  font-size: min(6 * var(--u), 19cqi);
+  font-weight: 400;
+  font-stretch: normal;
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  max-width: 6.2em;
 }
 
 .home__lede {
-  margin-top: var(--space-6);
-  max-width: 31em;
-  font-size: var(--text-lg);
+  margin-top: calc(1.6 * var(--u));
+  max-width: 24em;
+  font-size: max(1.0625rem, 1.42 * var(--u));
   line-height: 1.45;
   color: var(--soft);
   text-wrap: pretty;
@@ -27,35 +55,37 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-4) var(--space-8);
-  margin-top: var(--space-8);
+  gap: var(--space-4) calc(1.8 * var(--u));
+  margin-top: calc(2.4 * var(--u));
+}
+
+.home__cta .btn {
+  font-size: max(1.0625rem, 1.18 * var(--u));
 }
 
 .home__live {
-  font-size: var(--text-lg);
+  color: var(--accent);
+  font-size: max(1.0625rem, 1.2 * var(--u));
 }
 
-.home__fine {
-  margin-top: var(--space-4);
-  font-size: var(--text-sm);
-  color: var(--soft);
-}
+/* ---------- the stage ---------- */
 
 .home__right {
   container-type: inline-size;
 }
 
 .home__stage {
-  --tag-fs: clamp(11px, 2.17cqi, 15px);
+  /* The tag is 38% of the stage wide (22em of --tag-fs). */
+  --tag-fs: 1.727cqi;
   position: relative;
-  font-size: var(--tag-fs);
-  height: max(90cqi, calc(24cqi + 31em));
+  height: 75cqi;
 }
 
+/* CIP-113 across the stage, faded; the tag's top covers only its lowest part. */
 .home__giant {
   position: absolute;
   left: 0;
-  top: 4cqi;
+  top: 0;
   width: 100%;
   margin: 0;
   font-size: 36.7cqi;
@@ -64,27 +94,100 @@
   line-height: 0.8;
   text-align: center;
   white-space: nowrap;
-  color: var(--ink);
+  color: var(--accent);
+  opacity: 0.22;
   user-select: none;
   -webkit-user-select: none;
-}
-
-/* The nail sits between the P and the hyphen, just above the letters; the tag
-   hangs over the lower third of them. */
-.home__hang {
-  --len: calc(22.6cqi + 1.9em);
-  position: absolute;
-  top: 1cqi;
-  left: calc(46.4% - 11em);
-}
-
-/* One quiet entrance: the letters settle, then the tag drops onto its string. */
-.home__giant {
   animation: home-letters 0.9s var(--ease) both;
 }
 
-.home__hang .hanger__item {
-  animation: home-drop 1s var(--spring) 0.35s both;
+.home__tag {
+  position: absolute;
+  left: 50%;
+  top: 1cqi;
+  translate: -50% 0;
+  font-size: var(--tag-fs);
+  /* The string runs from the top of the letters to the tag, which overlaps their foot. */
+  --len: calc(20.5cqi + 1.9em);
+  animation: home-fade 0.7s var(--ease) 0.2s both;
+}
+
+/* The callout columns: their inner edges are where the lines end. */
+.home__col {
+  position: absolute;
+  top: 0;
+  width: 26.5cqi;
+  height: 0;
+}
+
+.home__col--l {
+  left: 0;
+}
+
+.home__col--r {
+  right: 0;
+}
+
+.home__lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  animation: home-fade 0.5s ease 0.9s both;
+}
+
+.home__lines line {
+  stroke: var(--accent);
+  stroke-width: 1.2;
+}
+
+.home__lines circle {
+  fill: var(--paper);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+.home__built {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A callout: the name on the line, a few words under it. */
+.home__callout {
+  position: absolute;
+  width: 26.5cqi;
+  margin-top: calc(-0.62 * max(1.2rem, 1.5 * var(--u)));
+  animation: home-fade 0.5s ease 1s both;
+}
+
+.home__callout--l {
+  left: 0;
+  text-align: right;
+  padding-right: 0.6rem;
+}
+
+.home__callout--r {
+  right: 0;
+  padding-left: 0.6rem;
+}
+
+.home__callout b {
+  display: block;
+  color: var(--accent);
+  font-size: max(1.2rem, 1.5 * var(--u));
+  font-weight: 800;
+  font-stretch: 78%;
+  line-height: 1.25;
+}
+
+.home__callout span {
+  display: block;
+  font-size: max(0.875rem, 1.04 * var(--u));
+  line-height: 1.3;
+  color: var(--soft);
 }
 
 @keyframes home-letters {
@@ -94,10 +197,9 @@
   }
 }
 
-@keyframes home-drop {
+@keyframes home-fade {
   from {
     opacity: 0;
-    translate: 0 -2.5em;
   }
 }
 
@@ -132,19 +234,19 @@
   width: 0.85em;
   height: 0.85em;
   border-radius: 50%;
-  border: 2px solid var(--band);
+  border: 2px solid var(--accent);
 }
 
 .home__state b {
   display: block;
-  font-size: 1.2rem;
+  font-size: max(1.2rem, 1.36 * var(--u));
   font-weight: 700;
   font-stretch: 80%;
   color: var(--ink);
 }
 
 .home__state span {
-  font-size: var(--text-sm);
+  font-size: max(0.875rem, 1.06 * var(--u));
 }
 
 .home__sum {
@@ -153,38 +255,21 @@
 
 .home__sum b {
   display: block;
-  font-size: 1.6rem;
+  color: var(--accent);
+  font-size: max(1.6rem, 2 * var(--u));
   font-weight: 600;
 }
 
 .home__sum span {
-  font-size: var(--text-sm);
+  font-size: max(0.875rem, 1.06 * var(--u));
   color: var(--soft);
-}
-
-@media (max-width: 900px) {
-  .home__hero {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .home__life {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .home__sum {
-    text-align: left;
-  }
-}
-
-@media (max-width: 640px) {
-  .home__states {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .home__giant,
-  .home__hang .hanger__item {
+  .home__tag,
+  .home__lines,
+  .home__callout {
     animation: none;
   }
 }
