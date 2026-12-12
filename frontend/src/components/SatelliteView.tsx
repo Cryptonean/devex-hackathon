@@ -94,9 +94,8 @@ function ScenePanel({ label, scene, mode, state }: { label: string; scene?: Scen
       <p className="sat__meta mono">
         {scene && (
           <>
-            <time dateTime={scene.date}>{date}</time>, {fmtCloudFree(scene.cloudFree)}
-            <br />
-            {ndvi === null ? "No clear pixel at the pin" : `NDVI at the pin ${ndvi.toFixed(2)}`}
+            <time dateTime={scene.date}>{date}</time>
+            {ndvi !== null && `, NDVI ${ndvi.toFixed(2)}`}
           </>
         )}
       </p>
@@ -107,7 +106,7 @@ function ScenePanel({ label, scene, mode, state }: { label: string; scene?: Scen
 /** A claim's field: the pin the verifier checked, or the demo farm and its season. */
 export function ClaimFieldView({ field, activatedAt }: { field?: ClaimResult["field"]; activatedAt: number }) {
   const t = imageryTarget(field, activatedAt);
-  const caption = t.demo ? "Demo farm near Mukono, Uganda, in its 2026 season" : "The field pin from the activation";
+  const caption = t.demo ? "Demo farm, Uganda, 2026 season" : "The field pin from the activation";
   return <SatelliteView lat={t.lat} lon={t.lon} plantedAt={t.plantedAt} caption={caption} />;
 }
 
@@ -134,11 +133,9 @@ export function SatelliteView({ lat, lon, plantedAt, caption }: Props) {
   const ids = loaded ? [loaded.before?.sceneId, loaded.after?.sceneId].filter(Boolean).join(", ") : "";
 
   return (
-    <figure className="sat">
+    <figure className="sat" title={`Sentinel-2 at ${lat.toFixed(5)}, ${lon.toFixed(5)}`}>
       <div className="sat__bar">
-        <p className="sat__where mono">
-          Sentinel-2 at {lat.toFixed(5)}, {lon.toFixed(5)}
-        </p>
+        <p className="sat__where mono">Sentinel-2</p>
         <LayerToggle mode={mode} onMode={setMode} />
       </div>
       <div className="sat__pair">
@@ -158,7 +155,6 @@ export function SatelliteView({ lat, lon, plantedAt, caption }: Props) {
           <span className="sat__ramp" /> From bare soil to green leaves. Dark where cloud hid the ground.
         </span>
         {caption && <span>{caption}. </span>}
-        <span>10 m per pixel. </span>
         <span className="sat__credit" title={ids || undefined}>
           {loaded?.credit ?? DEFAULT_CREDIT}
         </span>

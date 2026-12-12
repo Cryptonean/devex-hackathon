@@ -44,12 +44,37 @@
 }
 
 .mithril__facts > dd {
+  color: var(--ink);
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
 .mithril__again {
   margin-top: var(--space-3);
+}
+
+/* The proof's facts, folded under a quiet summary. */
+.mithril__more {
+  margin-top: var(--space-2);
+  color: var(--soft);
+}
+
+.mithril__more > summary {
+  width: fit-content;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 0.25em;
+}
+
+.mithril__more > summary:hover {
+  color: var(--ink);
+  text-decoration-color: currentColor;
+}
+
+.mithril__more > p {
+  max-width: 38rem;
+  margin-top: var(--space-2);
 }
 
 @media (max-width: 30rem) {

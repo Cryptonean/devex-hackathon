@@ -1,19 +1,20 @@
-/* Phone: a dark bar phone with a pale green screen on the left; the pitch,
-   the seed bag with its code, and the tag the farmer ends up holding on the
-   right. The screen's green is a mix of the page and the band, no new colour. */
+/* Phone: a dark bar phone with a pale green screen on the left; the title,
+   three steps beside the seed bag, and one quiet row of extras on the right.
+   The screen's green is a mix of the page and the band, no new colour. */
 
 .phone-screen {
   display: grid;
   grid-template-columns: minmax(17rem, 20rem) minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
   grid-template-areas:
     "device intro"
-    "device bag"
-    "note   note";
+    "device try"
+    "device more";
   gap: var(--space-12) var(--space-16);
   align-items: start;
 }
 
-/* ---------- the pitch ---------- */
+/* ---------- title, steps, extras ---------- */
 
 .phone-intro {
   grid-area: intro;
@@ -24,28 +25,74 @@
   margin-top: var(--space-4);
 }
 
-.phone-facts {
-  margin-top: var(--space-6);
-  border-top: 1px solid var(--line);
-}
-
-.phone-facts li {
-  padding-block: var(--space-3);
-  border-bottom: 1px solid var(--line);
-  font-size: var(--text-lg);
-}
-
-.phone-bot {
+.phone-try {
+  grid-area: try;
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-4);
-  margin-top: var(--space-6);
+  align-items: center;
+  gap: var(--space-8) var(--space-12);
 }
 
-.phone-bot .link {
-  font-weight: 600;
+.phone-steps {
+  counter-reset: step;
+  display: grid;
+  gap: var(--space-6);
+}
+
+.phone-steps li {
+  counter-increment: step;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.phone-steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--band);
+  color: var(--band-ink);
+  font: 700 var(--text-sm) / 1 var(--font-mono);
+}
+
+.phone-more {
+  grid-area: more;
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+}
+
+.phone-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-8);
+}
+
+.phone-links .link {
+  font-weight: 600;
+}
+
+.phone-how summary {
+  cursor: pointer;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--soft);
+}
+
+.phone-how ul {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 38rem;
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--soft);
 }
 
 /* ---------- the handset ---------- */
@@ -54,8 +101,7 @@
   grid-area: device;
   display: grid;
   justify-items: center;
-  gap: var(--space-4);
-  text-align: center;
+  margin-top: var(--space-6);
 }
 
 .phone-handset {
@@ -266,6 +312,7 @@
 }
 
 .phone-handset__hint {
+  min-height: 1.5em;
   margin-top: var(--space-4);
   font-size: var(--text-sm);
   text-align: center;
@@ -280,24 +327,11 @@
   outline-color: var(--page);
 }
 
-/* ---------- the seed bag and the tag it becomes ---------- */
-
-.phone-bag-area {
-  grid-area: bag;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-12);
-}
-
-.phone-bag-col {
-  flex: 1 1 20rem;
-  max-width: 28rem;
-  display: grid;
-  gap: var(--space-8);
-}
+/* ---------- the seed bag ---------- */
 
 .phone-bag {
+  flex: 1 1 20rem;
+  max-width: 26rem;
   filter: drop-shadow(0 14px 18px color-mix(in srgb, var(--ink) 18%, transparent));
 }
 
@@ -341,10 +375,6 @@
   font: 500 var(--text-base) var(--font-mono);
 }
 
-.phone-bag__which {
-  color: var(--soft);
-}
-
 .phone-bag__code {
   margin-top: var(--space-2);
   padding: var(--space-3) var(--space-4);
@@ -368,41 +398,6 @@
   margin-top: var(--space-2);
 }
 
-.phone-bag__how {
-  margin-top: var(--space-3);
-}
-
-.phone-field {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-3);
-}
-
-.phone-field h2 {
-  font-size: var(--text-lg);
-}
-
-.phone-holds {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-4);
-  margin: var(--space-2) auto 0;
-}
-
-.phone-holds figcaption {
-  max-width: 16rem;
-  font-size: var(--text-sm);
-  text-align: center;
-  color: var(--soft);
-}
-
-.phone-note {
-  grid-area: note;
-  padding-top: var(--space-6);
-  border-top: 1px solid var(--line);
-  color: var(--soft);
-}
-
 /* ---------- one column ---------- */
 
 @media (max-width: 52rem) {
@@ -411,13 +406,9 @@
     grid-template-areas:
       "intro"
       "device"
-      "bag"
-      "note";
+      "try"
+      "more";
     gap: var(--space-12);
-  }
-
-  .phone-bag-col {
-    max-width: none;
   }
 }
 

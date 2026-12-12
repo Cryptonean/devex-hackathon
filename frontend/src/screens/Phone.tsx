@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 
 import { FeaturePhone } from "../components/phone/FeaturePhone";
 import { SeedBagCard } from "../components/phone/SeedBagCard";
-import { Hanging, Tag } from "../components/tag/Tag";
 import { currentLocation, DEMO_FIELD } from "../lib/location";
 import { BOT_LINK, type DemoBag, DIAL, dialUssd, fetchDemoBag, newDemoPhone, newSessionId } from "../lib/phone";
 
@@ -12,7 +11,7 @@ import { BOT_LINK, type DemoBag, DIAL, dialUssd, fetchDemoBag, newDemoPhone, new
 // the phone's wallet and signs for it, the way mobile money holds funds.
 
 const NUMBER_KEY = "seedproof.phone.number";
-const IDLE = "Seedproof demo phone.\n\nNo smartphone, no wallet: just this phone.";
+const IDLE = "Seedproof demo phone";
 
 type Session = { id: string; inputs: string[] };
 
@@ -78,14 +77,10 @@ export function Phone() {
 
   const shareLocation = async () => {
     if (busy) return;
-    setFieldNote("Asking your browser for your location…");
+    setFieldNote("Finding your location…");
     const mine = await currentLocation();
     const at = mine ?? DEMO_FIELD;
-    setFieldNote(
-      mine
-        ? `Sent your browser's location, ${at.lat}, ${at.lon}.`
-        : `Your browser did not share a location, so the phone sent the demo farm near Mukono, ${at.lat}, ${at.lon}.`,
-    );
+    setFieldNote(mine ? `Sent your location, ${at.lat}, ${at.lon}.` : "Location not shared. Sent the demo farm near Mukono.");
     // The same as choosing 4, then 2, and typing lat,lon.
     await send(newSessionId(), ["4", "2", `${at.lat},${at.lon}`]);
   };
@@ -102,18 +97,7 @@ export function Phone() {
     <div className="phone-screen">
       <header className="phone-intro">
         <h1>No smartphone. No wallet app.</h1>
-        <p className="lede">Dial {DIAL} on any phone, or open the Telegram bot. Same menu, same contract.</p>
-        <ul className="phone-facts">
-          <li>Activate cover with the code in the bag.</li>
-          <li>Report failed seed with no photo. Satellites carry the claim.</li>
-          <li>Rain cover is added by itself and pays by itself.</li>
-        </ul>
-        <p className="phone-bot">
-          <a className="link" href={BOT_LINK} target="_blank" rel="noreferrer">
-            Open the Telegram bot<span className="sr-only"> (opens in a new tab)</span>
-          </a>
-          <span className="small muted">There you can also share your location and send a photo with a claim.</span>
-        </p>
+        <p className="lede">Any basic phone or Telegram. Same menu, same contract.</p>
       </header>
 
       <div className="phone-device">
@@ -130,53 +114,56 @@ export function Phone() {
             if (!busy) void send(newSessionId(), []);
           }}
         />
-        <p className="small muted">
-          Demo number <span className="mono">{number}</span>.{" "}
-          <button type="button" className="link" onClick={newNumber}>
-            Use a new number
+      </div>
+
+      <div className="phone-try">
+        <ol className="phone-steps">
+          <li>
+            Dial <span className="mono">{DIAL}</span>
+          </li>
+          <li>Choose 1</li>
+          <li>Type the code from the bag</li>
+        </ol>
+        <SeedBagCard bag={bag} onType={setInput} onAnother={loadBag} />
+      </div>
+
+      <div className="phone-more">
+        <div className="phone-links">
+          <a className="link" href={BOT_LINK} target="_blank" rel="noreferrer">
+            Open the Telegram bot<span className="sr-only"> (new tab)</span>
+          </a>
+          <button type="button" className="btn btn--quiet btn--sm" onClick={() => void shareLocation()} disabled={busy}>
+            Share my field location
           </button>
-        </p>
-      </div>
-
-      <div className="phone-bag-area">
-        <div className="phone-bag-col">
-          <SeedBagCard bag={bag} onType={setInput} onAnother={loadBag} />
-          <section className="phone-field" aria-labelledby="phone-field-title">
-            <h2 id="phone-field-title">Your field</h2>
-            <p className="small muted">
-              The satellite checks look at your field. Set it before you activate: it goes on chain with the cover. On a real
-              phone you would type it under 4.
-            </p>
-            <button type="button" className="btn btn--quiet btn--sm" onClick={() => void shareLocation()} disabled={busy}>
-              Share my location
-            </button>
-            {fieldNote && (
-              <p className="small muted" role="status">
-                {fieldNote}
-              </p>
-            )}
-          </section>
         </div>
-        {typeof bag === "object" && (
-          <figure className="phone-holds">
-            <Hanging size="sm" len={5}>
-              <Tag
-                size="sm"
-                rows={[
-                  ["Bag", String(bag.bag)],
-                  ["Batch", `${bag.batch}…`],
-                  ["Held by", number],
-                ]}
-              />
-            </Hanging>
-            <figcaption>What the farmer holds after choosing 1 and typing this bag's code</figcaption>
-          </figure>
+        {fieldNote && (
+          <p className="small muted" role="status">
+            {fieldNote}
+          </p>
         )}
+        <details className="phone-how">
+          <summary>How it works</summary>
+          <ul>
+            <li>Seed failed? Report it with no photo: satellites check your field.</li>
+            <li>Rain cover is added by itself and pays by itself.</li>
+            <li>
+              Your field goes on chain with the cover, so set it before you activate. On a real phone it is option 4.
+            </li>
+            <li>The verifier registered this demo batch itself, so anyone can try it.</li>
+            <li>On Telegram you can also share your location and send a photo with a claim.</li>
+            <li>
+              Phone wallets are demo wallets the service holds for the farmer, the way mobile money does. Cash-out is
+              simulated.
+            </li>
+            <li>
+              This phone is <span className="mono">{number}</span>.{" "}
+              <button type="button" className="link" onClick={newNumber}>
+                Use a new number
+              </button>
+            </li>
+          </ul>
+        </details>
       </div>
-
-      <p className="phone-note">
-        Phone wallets are demo wallets the service holds for the farmer, the way mobile money does. Cash-out is simulated.
-      </p>
     </div>
   );
 }

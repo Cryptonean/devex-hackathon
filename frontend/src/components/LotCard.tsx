@@ -22,13 +22,13 @@ import "../screens/check.css";
 
 // One seed lot in the index: its score, its status, and every field sown
 // from it against the nearby fields, by how much they greened. A field opens
-// its satellite images.
+// its satellite images. The words behind the numbers stay folded.
 
 type Picked = { kind: "lot" | "control"; n: number; field: FieldResult };
 
 const W = 640;
-const LEFT = 118;
-const RIGHT = 16;
+const LEFT = 132;
+const RIGHT = 22;
 const ROWS = { lot: 46, control: 100 } as const;
 const AXIS_Y = 136;
 const TICKS = [-0.2, 0, 0.2, 0.4, 0.6];
@@ -37,6 +37,7 @@ const OUTCOME_TEXT: Record<Outcome, string> = { greened: "greened", bare: "staye
 const xOf = (v: number) => LEFT + greenUpPosition(v) * (W - LEFT - RIGHT);
 const signed = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`;
 const fieldName = (p: Pick<Picked, "kind" | "n">) => `${p.kind === "lot" ? "Lot field" : "Nearby field"} ${p.n + 1}`;
+const greened = (list: FieldResult[]) => `${list.filter((f) => fieldOutcome(f) === "greened").length} of ${list.length} greened`;
 
 function LotChart({ lot, picked, onPick }: { lot: Lot; picked?: Picked; onPick: (p: Picked) => void }) {
   const dots = (kind: Picked["kind"], list: FieldResult[]) =>
@@ -69,8 +70,18 @@ function LotChart({ lot, picked, onPick }: { lot: Lot; picked?: Picked; onPick: 
         </g>
       );
     });
-  const unknown = [...lot.fields, ...lot.controls].filter((f) => f.greenUp === null).length;
   const rise = xOf(GREEN_RISE);
+  // Each row's name with its count: the count is what the dots add up to.
+  const rowLabel = (kind: Picked["kind"], name: string, list: FieldResult[]) => (
+    <>
+      <text x={0} y={ROWS[kind] - 3} className="check-chart__row">
+        {name}
+      </text>
+      <text x={0} y={ROWS[kind] + 15} className="check-chart__count">
+        {greened(list)}
+      </text>
+    </>
+  );
 
   return (
     <figure className="check-chart">
@@ -82,14 +93,10 @@ function LotChart({ lot, picked, onPick }: { lot: Lot; picked?: Picked; onPick: 
         <rect x={rise} y={14} width={W - RIGHT - rise} height={AXIS_Y - 20} className="check-chart__green" />
         <line x1={rise} x2={rise} y1={14} y2={AXIS_Y} className="check-chart__rise" />
         <text x={rise + 6} y={26} className="check-chart__note">
-          greened (+{GREEN_RISE})
+          greened
         </text>
-        <text x={0} y={ROWS.lot + 4} className="check-chart__row">
-          This lot
-        </text>
-        <text x={0} y={ROWS.control + 4} className="check-chart__row">
-          Nearby fields
-        </text>
+        {rowLabel("lot", "This lot", lot.fields)}
+        {rowLabel("control", "Nearby fields", lot.controls)}
         <line x1={LEFT} x2={W - RIGHT} y1={AXIS_Y} y2={AXIS_Y} className="check-chart__axis" />
         {TICKS.map((t) => (
           <text key={t} x={xOf(t)} y={AXIS_Y + 16} textAnchor="middle" className="check-chart__tick">
@@ -99,10 +106,7 @@ function LotChart({ lot, picked, onPick }: { lot: Lot; picked?: Picked; onPick: 
         {dots("control", lot.controls)}
         {dots("lot", lot.fields)}
       </svg>
-      <figcaption className="small muted">
-        NDVI green-up after planting, per field. Pick a dot to see that field from space.
-        {unknown > 0 && ` ${unknown} field${unknown === 1 ? " has" : "s have"} no clear result and ${unknown === 1 ? "is" : "are"} not drawn.`}
-      </figcaption>
+      <figcaption className="small muted">Pick a dot to see a field from space.</figcaption>
     </figure>
   );
 }
@@ -110,14 +114,13 @@ function LotChart({ lot, picked, onPick }: { lot: Lot; picked?: Picked; onPick: 
 export function LotCard({ lot }: { lot: Lot }) {
   const [picked, setPicked] = useState<Picked>();
   const plantedAt = picked ? (picked.field.plantedAt ?? (lot.demo ? DEMO_PLANTED_AT : undefined)) : undefined;
-  const greened = (list: FieldResult[]) => list.filter((f) => fieldOutcome(f) === "greened").length;
+  const unknown = [...lot.fields, ...lot.controls].filter((f) => f.greenUp === null).length;
   const titleId = `lot-${lot.batchName}`;
 
   return (
     <article className={`check-lot check-lot--${lot.status}`} aria-labelledby={titleId}>
       <header className="check-lot__head">
         <div className="check-lot__title">
-          <p className="check-lot__kicker">Seed lot</p>
           <h3 id={titleId} className="check-lot__name" title={lot.batchName}>
             {readableName(lot.batchName)}
           </h3>
@@ -136,39 +139,7 @@ export function LotCard({ lot }: { lot: Lot }) {
           </p>
         )}
       </header>
-      <p className="check-lot__sentence">{lotSentence(lot.status)}</p>
-      <dl className="check-lot__facts">
-        <dt>Lot fields</dt>
-        <dd>
-          {greened(lot.fields)} of {lot.fields.length} greened
-        </dd>
-        <dt>Nearby fields</dt>
-        <dd>
-          {greened(lot.controls)} of {lot.controls.length} greened
-        </dd>
-        {lot.anchorTx && (
-          <>
-            <dt>On chain</dt>
-            <dd>
-              Seed-quality record, label 1864
-              <TxRef hash={lot.anchorTx} />
-            </dd>
-          </>
-        )}
-      </dl>
       <LotChart lot={lot} picked={picked} onPick={setPicked} />
-      {lot.method && (
-        <details className="check-lot__how small muted">
-          <summary>How the score is worked out</summary>
-          <p>{lot.method}</p>
-        </details>
-      )}
-      {lot.demo && (
-        <p className="small muted">
-          Demo data: real Sentinel-2 history of real cropland near the demo farm in the 2026 season. Splitting those fields into
-          lots is simulated.
-        </p>
-      )}
       {picked && (
         <section className="check-lot__field" aria-label={`${fieldName(picked)} from space`}>
           <p className="check-lot__field-head">
@@ -185,6 +156,28 @@ export function LotCard({ lot }: { lot: Lot }) {
           )}
         </section>
       )}
+      <details className="check-more">
+        <summary>Details</summary>
+        <p>{lotSentence(lot.status)}</p>
+        <p>
+          Each dot is a field's NDVI green-up after planting: green dots greened, red dots stayed bare. The dashed line marks a
+          rise of {GREEN_RISE}.
+          {unknown > 0 && ` ${unknown} field${unknown === 1 ? " has" : "s have"} no clear result and ${unknown === 1 ? "is" : "are"} not drawn.`}
+        </p>
+        {lot.demo && (
+          <p>
+            Demo data: real Sentinel-2 history of real cropland near the demo farm in the 2026 season. Splitting those fields into
+            lots is simulated.
+          </p>
+        )}
+        {lot.anchorTx && (
+          <p>
+            On chain: seed-quality record, label 1864
+            <TxRef hash={lot.anchorTx} />
+          </p>
+        )}
+        {lot.method && <p>How the score is worked out: {lot.method}</p>}
+      </details>
     </article>
   );
 }

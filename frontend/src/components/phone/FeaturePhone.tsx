@@ -139,16 +139,10 @@ export function FeaturePhone(p: FeaturePhoneProps) {
       </div>
 
       <p className="phone-handset__hint">
-        {p.inSession ? (
-          "Type your choice and press Send."
-        ) : (
-          <>
-            Dial {DIAL} and press Call, or{" "}
-            <button type="button" className="link" onClick={p.onDialService} disabled={p.busy}>
-              dial it for me
-            </button>
-            .
-          </>
+        {!p.inSession && (
+          <button type="button" className="link" onClick={p.onDialService} disabled={p.busy}>
+            Dial it for me
+          </button>
         )}
       </p>
     </div>

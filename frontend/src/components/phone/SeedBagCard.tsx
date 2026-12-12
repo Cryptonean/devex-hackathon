@@ -1,4 +1,4 @@
-import { DIAL, type DemoBag } from "../../lib/phone";
+import type { DemoBag } from "../../lib/phone";
 import "./phone.css";
 
 // The seed bag a farmer has just bought, drawn as a woven sack with a
@@ -33,15 +33,10 @@ export function SeedBagCard({ bag, onType, onAnother }: SeedBagCardProps) {
             </div>
           )}
           {typeof bag === "object" && (
-            <>
-              <p className="phone-bag__which">
-                Bag {bag.bag} of a demo batch, <span className="mono">{bag.batch}…</span>
-              </p>
-              <div className="phone-bag__code">
-                <p className="small">Code inside the bag</p>
-                <p className="phone-bag__digits mono">{bag.code}</p>
-              </div>
-            </>
+            <div className="phone-bag__code">
+              <p className="small">Code in the bag</p>
+              <p className="phone-bag__digits mono">{bag.code}</p>
+            </div>
           )}
         </div>
         {typeof bag === "object" && (
@@ -55,9 +50,6 @@ export function SeedBagCard({ bag, onType, onAnother }: SeedBagCardProps) {
           </div>
         )}
       </div>
-      <p className="small muted phone-bag__how">
-        Dial {DIAL}, choose 1 and type the code. The verifier registered this batch itself, so anyone can try it.
-      </p>
     </article>
   );
 }

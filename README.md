@@ -12,7 +12,7 @@ Cardano DevX Hackathon 2026 · Team **Cryptonean** · Contracts deployed on **pr
 | **Who pays** | Seed companies, per bag sold |
 | **How it earns** | A fixed protocol fee per bag, enforced on-chain |
 | **Built with** | cardano-init (Aiken, MeshJS, Yaci DevKit), ContractsLibrary Settings and Vesting, CIP-113 programmable tokens |
-| **Tests** | 312 contract tests, 84 off-chain, 238 verifier and 73 app tests, two devnet end-to-end tests, a preprod end-to-end run, and checks that each of 113 Seedproof and 32 weather contract rules is caught by a test |
+| **Tests** | 312 contract tests, 84 off-chain, 238 verifier and 133 app tests, two devnet end-to-end tests, a preprod end-to-end run, and checks that each of 113 Seedproof and 32 weather contract rules is caught by a test |
 
 **Contents:** [Try it](#try-it) · [Problem](#the-problem) · [How it works](#how-it-works) · [Committee](#the-verifier-committee) · [Seed-Lot Index](#the-seed-lot-index) · [Weather cover](#weather-cover) · [Phone access](#phone-access) · [Business](#the-business) · [Architecture](#architecture) · [Tools](#how-we-use-cardano-init-and-contractslibrary) · [Tests](#tests) · [Security](#security) · [If something goes wrong](#if-something-goes-wrong) · [Preprod](#preprod-deployment) · [Run it](#run-it) · [Third-party code](#third-party-code)
 
@@ -20,9 +20,15 @@ Cardano DevX Hackathon 2026 · Team **Cryptonean** · Contracts deployed on **pr
 
 Run the app (see [Run it](#run-it)). No wallet extension and no faucet are needed: the app makes test wallets in your browser and funds them from the verifier's tap.
 
-### One-click demo
+The app is one page. Scroll down and each section slides up over the one before: **Home**, **Demo**, **Try it yourself**, **Phone** and **Check**. The menu at the top jumps to any of them.
 
-Open the **Watch the demo** tab and click **Run the demo**. The app runs the whole journey by itself, in about 6½ minutes (our last run: 6 min 29 s, all 13 steps). Every step is a real preprod transaction or a real check, with a Cardanoscan link.
+The cover is drawn as the tag tied to a seed bag. It is the CIP-113 token, and every section shows the protocol happening to it: the tag is tied to the farmer, refuses to move, is punched by each verifier that signs, and burns when it pays.
+
+### The demo
+
+On **Home**, click **Watch a real run**. The Demo section tells one recorded live run on preprod in 5 chapters, in about 1½ minutes: lock the money, tie the cover, try to take it (CIP-113 refuses), seed fails and the farmer is paid, season ends. Each chapter is an animation with a short caption and a spoken line (press **Sound**; voice by ElevenLabs). The satellite pictures, rain numbers, photo and seed lot are the run's real evidence, and every chip opens that run's real transaction on Cardanoscan.
+
+To make new transactions yourself, click **Run it live** instead. The app runs the whole journey by itself in about 6½ minutes (our last run: 6 min 29 s, all 13 steps). Every step is a real preprod transaction or a real check, with a Cardanoscan link.
 
 1. **Fund** a seed company wallet and a farmer wallet from the tap: test ADA, and 1,000 tUSD for the company.
 2. **Lock the money first:** the company registers a batch of 8 bags, 20 tUSD each, and pays the 0.05 tUSD fee per bag.
@@ -42,12 +48,19 @@ The first five transactions are chained in the mempool: each one spends outputs 
 
 ### Other ways in
 
-- **Step by step.** On the **Start** tab, click **Start demo**. The tap funds two new test wallets, and you play both roles by hand on the **Seed company** and **Farmer** tabs: register a batch and print bag labels, activate a bag (the same label used twice is refused: "the bag may be fake"), claim with a photo, get paid, collect, expire and close. It takes about 25 minutes, mostly waiting for time windows.
-- **Phone.** On the **Phone** tab, dial `*384*7#` on the simulated phone and activate a bag, see your covers, or report failed seeds with no photo. The same menu runs as a Telegram bot: [t.me/SeedProof_bot](https://t.me/SeedProof_bot). See [Phone access](#phone-access).
-- **Seed lots.** The **Seed lots** tab shows the Seed-Lot Index of the demo lots, with satellite images of each field.
-- **Your own wallet.** Connect a CIP-30 wallet (Lace, Eternl) on preprod for either role instead of the demo wallets. No wallet settings are needed: collateral is taken from the wallet's ordinary ADA.
-- **Lender check.** On the **Start** tab, paste a farmer's address to see the farmer's covers. No wallet needed.
-- **Prove a payout with Mithril.** On the **Start** tab, paste any payout's tx hash into **Check any payout**. Your own browser checks the Mithril certificate that Cardano stake pools signed, back to the preprod genesis key, so you trust neither our server, Demeter nor Cardanoscan. Preprod certifies a transaction about 35–45 minutes after it lands, and the check takes about a minute. The same button sits under each payout in the demo and on the Farmer tab.
+- **Try it yourself.** Click **Connect wallet** at the top and choose **Use demo wallets**. The tap funds two new test wallets, and you play both roles by hand, switching between **Seed company** and **Farmer**:
+  - register a batch, and each bag prints as a tag;
+  - activate a bag with its code. The same code used twice is refused: "the bag may be fake". A used bag's tag offers **Try this code again** to show this;
+  - claim with a photo, get paid, collect, expire and close.
+
+  It takes about 25 minutes, mostly waiting for time windows.
+- **Your own wallet.** **Connect wallet** also lists your CIP-30 wallets (Lace, Eternl) on preprod, for either role. No wallet settings are needed: collateral is taken from the wallet's ordinary ADA. As the seed company your wallet also needs tUSD, which only the demo company wallet gets from the tap.
+- **Phone.** In the **Phone** section, dial `*384*7#` on the simulated phone and activate a bag, see your covers, or report failed seeds with no photo. The same menu runs as a Telegram bot: [t.me/SeedProof_bot](https://t.me/SeedProof_bot). See [Phone access](#phone-access).
+- **Check.** Four checks you can run without a wallet. A box ticks only when its check passes:
+  - **The contract:** read from preprod and compared with the deployment record.
+  - **Lender check:** paste a farmer's address to see the farmer's covers.
+  - **Prove a payout with Mithril:** paste any payout's tx hash. Your own browser checks the Mithril certificate that Cardano stake pools signed, back to the preprod genesis key, so you trust neither our server, Demeter nor Cardanoscan. Preprod certifies a transaction about 35–45 minutes after it lands, and the check takes about a minute. The same button sits under each payout in the demo and on the farmer's screen.
+  - **Seed-Lot Index:** the demo lots, with satellite images of each field.
 
 ## The problem
 
@@ -138,7 +151,7 @@ One failed bag can be bad luck. A failed lot is bad seed. The Seed-Lot Index com
 
 ### Satellite images
 
-The app shows real Sentinel-2 true-colour images of the field before and after planting: a 64 × 64 pixel crop at 10 m per pixel, with a green-up (NDVI) heat map, the field pin and the date of each scene. They appear with the claim in the demo, on the farmer's cover card, and for each field on the **Seed lots** tab. Contains modified Copernicus Sentinel data 2026.
+The app shows real Sentinel-2 true-colour images of the field before and after planting: a 64 × 64 pixel crop at 10 m per pixel, with a green-up (NDVI) heat map, the field pin and the date of each scene. They appear with the claim in the demo, on the farmer's cover card, and for each field of the Seed-Lot Index in the **Check** section. Contains modified Copernicus Sentinel data 2026.
 
 ## Weather cover
 
@@ -155,7 +168,7 @@ The demo area `s8p3b` (around the demo farm) is real, but a 2-minute demo window
 
 Many smallholders have a basic phone, not a smartphone with a crypto wallet. Seedproof reaches them through free channels only. All three use the same menu:
 
-1. **An in-app phone simulator** (the **Phone** tab). Dial `*384*7#` and use the menu:
+1. **An in-app phone simulator** (the **Phone** section). Dial `*384*7#` and use the menu:
    1. activate cover with the bag code;
    2. my covers;
    3. report failed seeds (no photo needed: the Satellite member and the Seed-Lot Index carry the claim);
@@ -280,12 +293,13 @@ The tap keeps 30 pre-split funding kits, so taps never wait for each other. It a
 
 ### CIP-113 in the app
 
-CIP-113 lets a token carry rules that the chain checks on every move. Most CIP-113 work so far is about regulated assets such as stablecoins and securities. Seedproof is one of the first uses of CIP-113 outside regulated finance: its rule is "never moves", so a cover stays with the farmer until it is paid or expires. The app shows this in four places:
+CIP-113 lets a token carry rules that the chain checks on every move. Most CIP-113 work so far is about regulated assets such as stablecoins and securities. Seedproof is one of the first uses of CIP-113 outside regulated finance: its rule is "never moves", so a cover stays with the farmer until it is paid or expires. The app shows this throughout: the cover is drawn as a tag that never leaves the farmer, and **CIP-113** is written large on the first screen. In detail:
 
-- **Cover certificate:** each cover in the Farmer tab shows its token, the CIP-113 wallet it sits in, and its datum.
+- **Refused transfer in the demo:** a buyer tries to take the cover. The animation follows the real check: the transfer passes the logic base and the registry, then the Seedproof script refuses it.
+- **Cover certificate:** each cover on the farmer's screen has a **CIP-113 details** section with its token, the CIP-113 wallet it sits in, and its datum.
 - **Try to move this cover:** builds a real transfer against preprod and shows the refusal from the Seedproof script. Nothing is signed or sent.
 - **Registry view:** reads the cover token's registry node from preprod: Seedproof is its minting and transfer logic.
-- **Lender check** on the Start page: paste a farmer's address and see the farmer's covers. No wallet needed.
+- **Lender check** in the Check section: paste a farmer's address and see the farmer's covers. No wallet needed.
 
 ## Tests
 
@@ -295,7 +309,7 @@ CIP-113 lets a token carry rules that the chain checks on every move. Most CIP-1
 | Shared CBOR vectors, so TypeScript and Aiken encode datums the same way | `data.test.ts` and `vectors.test.ak` | part of the counts above and below |
 | Off-chain unit tests: bag codes, Merkle proofs, signatures, committee votes and member keys, datums, builder checks, CIP-113, vesting lookup, weather readings and builders, chain proxy allow-list | `off-chain/src/**/*.test.ts` | 84 (plus the 2 devnet tests below, skipped when no devnet runs) |
 | Verifier: committee votes and decision rule, verdict signatures, chain checks, field pin, photo, rain, NDVI, land cover and EXIF checks, Seed-Lot Index, satellite images, weather readings, keeper, phone menu, phone wallets, Telegram and Africa's Talking, tap kits and limits, HTTP API | `verifier/src/**/*.test.ts` | 238 |
-| App: bag labels, saved sessions, wallet network check, claim requests, committee votes, seed lots, satellite images, phone simulator, one-click demo steps, Mithril payout proof, CIP-113 transfer check | `frontend/src/**/*.test.ts` | 73 |
+| App: bag labels, saved sessions, wallet network check, claim requests, committee votes, seed lots, satellite images, phone simulator, one-click demo steps, the recorded-run replay, the demo chapters' timing and evidence, Mithril payout proof, CIP-113 transfer check | `frontend/src/**/*.test.ts` | 133 |
 | Devnet end-to-end: CIP-113 core, settings, register, activate, refused reuse, refused cover transfer, pay with committee votes and vesting, farmer collects, expire, close | [off-chain/src/furrow/furrow.integration.test.ts](off-chain/src/furrow/furrow.integration.test.ts) | 1 full lifecycle |
 | Devnet weather test: issue policies, pay a dry one, refund a wet one | [off-chain/src/weather/weather.integration.test.ts](off-chain/src/weather/weather.integration.test.ts) | 1 |
 | Preprod end-to-end: the whole journey against the current deployment through the verifier (tap, register, activate, committee claim, pay, collect, expire, close) | [verifier/scripts/e2e-preprod.ts](verifier/scripts/e2e-preprod.ts) | run by hand, 12.5 minutes; links in [Preprod deployment](#preprod-deployment) |

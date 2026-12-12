@@ -11,8 +11,8 @@ import { CERTIFY_DELAY } from "../lib/mithril";
 import "./check.css";
 
 // "Don't take our word for it": the claims Seedproof makes, each with a check
-// that reads preprod or the verifier and shows what came back. A box ticks
-// only once its check has passed.
+// that reads preprod or the verifier. A box ticks only once its check has
+// passed. Details stay folded so the page reads in seconds.
 
 export type CheckProps = {
   /** The farmer wallet in use, to fill in the lender check. */
@@ -37,41 +37,46 @@ export function Check({ farmerAddress }: CheckProps) {
     <div className="check-screen">
       <header className="check-head">
         <h1>Don't take our word for it.</h1>
-        <p className="lede">
-          Each claim comes with a check that reads the chain or the verifier and shows what came back. A box ticks only when its
-          check passes. None of them needs a wallet.
-        </p>
+        <p className="lede">Four checks anyone can run. No wallet needed.</p>
       </header>
       <ol className="check-list">
-        <CheckRow
-          id="check-contract"
-          claim="This is the real contract."
-          how="Read from preprod: the script, its settings and the CIP-113 cover policy."
-          pass={pass.contract}
-        >
+        <CheckRow id="check-contract" claim="This is the real contract." line="Script and CIP-113 cover policy, read from preprod." pass={pass.contract}>
           <ContractCheck onPass={mark.contract} />
         </CheckRow>
-        <CheckRow
-          id="check-cover"
-          claim="This farmer is really covered."
-          how="A lender or a cooperative can read a farmer's covers straight from the chain. No account, no login."
-          pass={pass.cover}
-        >
+        <CheckRow id="check-cover" claim="This farmer is really covered." line="Covers are CIP-113 tokens anyone can read." pass={pass.cover}>
           <VerifyCover initial={farmerAddress} onPass={mark.cover} />
         </CheckRow>
         <CheckRow
           id="check-payout"
           claim="This payout really happened."
-          how={`Your browser proves it with Mithril, from stake pool signatures, without asking Seedproof. Payouts are certified ${CERTIFY_DELAY} after they land.`}
+          line="Proved in your browser with Mithril."
           pass={pass.payout}
+          more={
+            <p>
+              Stake pools sign batches of preprod transactions. Your browser checks those signatures itself, without asking
+              Seedproof. Payouts are certified {CERTIFY_DELAY} after they land.
+            </p>
+          }
         >
           <CheckPayout onPass={mark.payout} />
         </CheckRow>
         <CheckRow
           id="check-lots"
           claim="A whole seed lot failed, not one bag."
-          how="One bag that fails can be bad luck. A whole lot that fails is bad seed. Satellites compare every field sown from a lot with nearby fields planted in the same season."
+          line="Satellites compare a lot's fields with nearby fields."
           pass={pass.lots}
+          more={
+            <>
+              <p>
+                One bag that fails can be bad luck. A whole lot that fails is bad seed. Satellites compare every field sown from a
+                lot with nearby fields planted in the same season.
+              </p>
+              <p>
+                Score: the share of a lot's fields that greened, divided by the share of nearby fields that greened, out of 100. A
+                flagged lot counts as evidence for the Satellite verifier, so its farmers can claim without a photo.
+              </p>
+            </>
+          }
         >
           <LotsCheck onPass={mark.lots} />
         </CheckRow>
@@ -80,8 +85,22 @@ export function Check({ farmerAddress }: CheckProps) {
   );
 }
 
-/** One claim: its box, the sentence, how it is checked, then the check's control and result. */
-function CheckRow({ id, claim, how, pass, children }: { id: string; claim: string; how: string; pass?: boolean; children: ReactNode }) {
+/** One claim: its box, the claim, one short line, the check's control and result, then an optional fold. */
+function CheckRow({
+  id,
+  claim,
+  line,
+  pass,
+  more,
+  children,
+}: {
+  id: string;
+  claim: string;
+  line: string;
+  pass?: boolean;
+  more?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <li className="check-row" data-pass={pass ? "" : undefined}>
       <span className="check-box" aria-hidden="true">
@@ -93,8 +112,14 @@ function CheckRow({ id, claim, how, pass, children }: { id: string; claim: strin
         {claim}
         {pass && <span className="sr-only"> Checked.</span>}
       </h2>
-      <p className="check-how">{how}</p>
+      <p className="check-how">{line}</p>
       {children}
+      {more && (
+        <details className="check-more check-more--row">
+          <summary>How it works</summary>
+          {more}
+        </details>
+      )}
     </li>
   );
 }
@@ -171,17 +196,11 @@ function ContractCheck({ onPass }: { onPass: Pass }) {
   return (
     <>
       <div className="check-control">
-        <button type="button" className="btn btn--quiet btn--sm" disabled={info === undefined} onClick={() => setTick((t) => t + 1)}>
-          {info === undefined ? "Reading…" : "Read the contract again"}
-        </button>
+        <ReadAgain busy={info === undefined} about="check-contract" onClick={() => setTick((t) => t + 1)} />
       </div>
       <div className="check-result">
         <div aria-live="polite">
-          {info === undefined && (
-            <p className="status status--running">
-              <span className="spinner" aria-hidden="true" /> Reading the contract from preprod…
-            </p>
-          )}
+          {info === undefined && <Reading>Reading from preprod…</Reading>}
           {info && "error" in info && (
             <p className="status status--error" role="alert">
               {info.error}
@@ -189,50 +208,68 @@ function ContractCheck({ onPass }: { onPass: Pass }) {
           )}
           {info && !("error" in info) && (
             <p className={info.problem ? "status status--error" : "check-say check-say--ok"}>
-              {info.problem ?? "Its script matches the deployment record, read from the chain just now."}
+              {info.problem ?? "Matches the deployment record."}
             </p>
           )}
         </div>
         {info && !("error" in info) && (
-          <>
+          <details className="check-more">
+            <summary>What was read</summary>
             <dl className="check-facts">
-              <dt>Batch policy ID</dt>
+              <dt>Batch policy</dt>
               <dd>
                 <Hash value={info.policyId} href={policyLink(info.policyId)} />
-              </dd>
-              <dt>Protocol fee</dt>
-              <dd>
-                <span className="mono">{fmtUnits(info.fee)}</span> tUSD per bag
-              </dd>
-              <dt>Paused</dt>
-              <dd>{info.paused ? "Yes: no new batches or covers" : "No: new batches and covers are allowed"}</dd>
-              <dt>Verifier committee</dt>
-              <dd>
-                {info.quorum} of {info.members} keys must sign a claim
               </dd>
               <dt>Cover policy (CIP-113)</dt>
               <dd>
                 <Hash value={info.coverPolicy} href={policyLink(info.coverPolicy)} />
               </dd>
+              <dt>Settings UTxO</dt>
+              <dd>
+                <a className="mono" href={txLink(info.settings.txHash)} target="_blank" rel="noreferrer" title={info.settings.txHash}>
+                  {shortHash(info.settings.txHash, 6)}#{info.settings.outputIndex}
+                  <span className="sr-only"> on Cardanoscan (opens in a new tab)</span>
+                </a>
+              </dd>
+              <dt>Fee</dt>
+              <dd>
+                <span className="mono">{fmtUnits(info.fee)}</span> tUSD per bag
+              </dd>
+              <dt>Paused</dt>
+              <dd>{info.paused ? "Yes: no new batches or covers" : "No"}</dd>
+              <dt>Committee</dt>
+              <dd>
+                {info.quorum} of {info.members} keys sign a claim
+              </dd>
               <dt>Verifier</dt>
               <dd className="mono check-break">{verifierUrl()}</dd>
             </dl>
-            <p className="small muted">
-              Fee, pause and committee come from the Settings UTxO{" "}
-              <a className="mono" href={txLink(info.settings.txHash)} target="_blank" rel="noreferrer" title={info.settings.txHash}>
-                {shortHash(info.settings.txHash, 6)}#{info.settings.outputIndex}
-                <span className="sr-only"> on Cardanoscan (opens in a new tab)</span>
-              </a>
-              .
-            </p>
-          </>
+            <p>Fee, pause and committee come from the Settings UTxO.</p>
+          </details>
         )}
       </div>
     </>
   );
 }
 
-/** "3 seed lots: 1 flagged, 2 healthy." */
+/** "Read again", named by the claim it re-runs. */
+function ReadAgain({ busy, about, onClick }: { busy: boolean; about: string; onClick: () => void }) {
+  return (
+    <button type="button" className="btn btn--quiet btn--sm" disabled={busy} aria-describedby={about} onClick={onClick}>
+      {busy ? "Reading…" : "Read again"}
+    </button>
+  );
+}
+
+function Reading({ children }: { children: ReactNode }) {
+  return (
+    <p className="status status--running">
+      <span className="spinner" aria-hidden="true" /> {children}
+    </p>
+  );
+}
+
+/** "2 lots: 1 flagged, 1 healthy." */
 function lotsSummary(lots: Lot[]): string {
   const counts = new Map<string, number>();
   for (const l of lots) {
@@ -240,7 +277,7 @@ function lotsSummary(lots: Lot[]): string {
     counts.set(label, (counts.get(label) ?? 0) + 1);
   }
   const parts = [...counts].map(([label, n]) => `${n} ${label}`).join(", ");
-  return `${lots.length} seed lot${lots.length === 1 ? "" : "s"} read from the verifier: ${parts}.`;
+  return `${lots.length} lot${lots.length === 1 ? "" : "s"}: ${parts}.`;
 }
 
 function LotsCheck({ onPass }: { onPass: Pass }) {
@@ -268,17 +305,11 @@ function LotsCheck({ onPass }: { onPass: Pass }) {
   return (
     <>
       <div className="check-control">
-        <button type="button" className="btn btn--quiet btn--sm" disabled={lots === undefined} onClick={() => setTick((t) => t + 1)}>
-          {lots === undefined ? "Reading…" : "Read the lots again"}
-        </button>
+        <ReadAgain busy={lots === undefined} about="check-lots" onClick={() => setTick((t) => t + 1)} />
       </div>
       <div className="check-result">
         <div aria-live="polite">
-          {lots === undefined && (
-            <p className="status status--running">
-              <span className="spinner" aria-hidden="true" /> Reading the Seed-Lot Index from the verifier…
-            </p>
-          )}
+          {lots === undefined && <Reading>Reading the seed lots…</Reading>}
           {typeof lots === "string" && (
             <p className="status status--error" role="alert">
               Could not read the seed lots: {lots}
@@ -289,17 +320,11 @@ function LotsCheck({ onPass }: { onPass: Pass }) {
           )}
         </div>
         {typeof lots === "object" && lots.length > 0 && (
-          <>
-            <p className="small muted check-note">
-              Score: the share of a lot's fields that greened, divided by the share of nearby fields that greened, out of 100. A
-              flagged lot counts as evidence for the Satellite verifier, so its farmers can claim without a photo.
-            </p>
-            <div className="check-lots">
-              {lots.map((l) => (
-                <LotCard key={l.batchName} lot={l} />
-              ))}
-            </div>
-          </>
+          <div className="check-lots">
+            {lots.map((l) => (
+              <LotCard key={l.batchName} lot={l} />
+            ))}
+          </div>
         )}
       </div>
     </>

@@ -1,53 +1,53 @@
-/* Check: four claims, ruled like a form. Each box ticks only when its check
-   has passed: the tick draws itself in, and results open under the claim.
+/* Check: four claims, each a box that fills in green once its check has
+   passed. Space, not rules, separates them; the details stay folded.
    Also styles the lender check (VerifyCover), CheckPayout and LotCard. */
 
 .check-head {
-  max-width: 46rem;
   margin-bottom: var(--space-12);
 }
 
 .check-head .lede {
-  margin-top: var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.check-list {
+  display: grid;
+  gap: var(--space-12);
 }
 
 /* ---------- one claim per row ---------- */
 
 .check-row {
   display: grid;
-  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
   grid-template-areas:
     "box claim  control"
     ".   how    control"
-    ".   result result";
+    ".   result result"
+    ".   more   more";
   column-gap: var(--space-4);
-  padding-block: var(--space-6);
-  border-top: 1px solid var(--ink);
-}
-
-.check-row:last-child {
-  border-bottom: 1px solid var(--ink);
 }
 
 .check-box {
   grid-area: box;
   display: grid;
   place-items: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  margin-top: 0.25rem;
+  width: 2rem;
+  height: 2rem;
   background: var(--paper);
-  border: 2px solid var(--ink);
-  border-radius: 3px;
-  transition: border-color 0.3s var(--ease);
+  border: 2px solid var(--soft);
+  border-radius: 6px;
+  transition:
+    background-color 0.3s var(--ease),
+    border-color 0.3s var(--ease);
 }
 
 .check-box svg {
-  width: 1.15rem;
-  height: 1.15rem;
+  width: 1.3rem;
+  height: 1.3rem;
   fill: none;
-  stroke: var(--ok);
-  stroke-width: 3.2;
+  stroke: var(--paper);
+  stroke-width: 3.4;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-dasharray: 1;
@@ -56,12 +56,19 @@
 }
 
 .check-row[data-pass] .check-box {
+  background: var(--ok);
   border-color: var(--ok);
   animation: check-pop 0.4s var(--spring);
 }
 
 .check-row[data-pass] .check-box svg {
   stroke-dashoffset: 0;
+}
+
+/* A tall form beside the claim: the claim and its line stay together, centred on it. */
+.check-box,
+.check-claim {
+  align-self: end;
 }
 
 .check-claim {
@@ -72,10 +79,9 @@
 
 .check-how {
   grid-area: how;
-  max-width: 40rem;
-  margin-top: var(--space-2);
+  align-self: start;
+  margin-top: var(--space-1);
   color: var(--soft);
-  text-wrap: pretty;
 }
 
 .check-control {
@@ -128,19 +134,47 @@
 }
 
 .check-say {
-  max-width: 44rem;
   font-size: var(--text-lg);
-  line-height: 1.45;
-  text-wrap: pretty;
+  font-weight: 600;
 }
 
 .check-say--ok {
   color: var(--ok);
-  font-weight: 600;
 }
 
 .check-break {
   overflow-wrap: anywhere;
+}
+
+/* ---------- folds: "What was read", "How it works", "Details" ---------- */
+
+.check-more {
+  font-size: var(--text-sm);
+  color: var(--soft);
+}
+
+.check-more--row {
+  grid-area: more;
+  margin-top: var(--space-3);
+}
+
+.check-more > summary {
+  width: fit-content;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 0.25em;
+}
+
+.check-more > summary:hover {
+  color: var(--ink);
+  text-decoration-color: currentColor;
+}
+
+.check-more > :not(summary) {
+  max-width: 40rem;
+  margin-top: var(--space-2);
+  text-wrap: pretty;
 }
 
 /* ---------- the real contract ---------- */
@@ -148,19 +182,12 @@
 .check-facts {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--space-2) var(--space-6);
-  max-width: 44rem;
-  padding: var(--space-4) var(--space-6);
-  background: var(--paper);
-  border-radius: var(--radius-lg);
-}
-
-.check-facts dt {
-  color: var(--soft);
+  gap: var(--space-1) var(--space-6);
 }
 
 .check-facts dd {
   min-width: 0;
+  color: var(--ink);
 }
 
 .check-hash {
@@ -186,13 +213,9 @@
 
 /* ---------- seed lots ---------- */
 
-.check-note {
-  max-width: 44rem;
-}
-
 .check-lots {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 32rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr));
   gap: var(--space-6);
   align-items: start;
 }
@@ -202,8 +225,7 @@
   min-width: 0;
   padding: var(--space-6);
   background: var(--paper);
-  border-left: 5px solid var(--lot);
-  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+  border-radius: var(--radius-lg);
 }
 
 .check-lot--flagged {
@@ -220,23 +242,15 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: var(--space-2) var(--space-6);
-  padding-bottom: var(--space-3);
-  margin-bottom: var(--space-4);
-  border-bottom: 1px solid var(--line);
+  margin-bottom: var(--space-2);
 }
 
 .check-lot__title {
   min-width: 0;
 }
 
-.check-lot__kicker {
-  font-size: var(--text-sm);
-  color: var(--soft);
-}
-
 .check-lot__name {
   font-size: var(--text-lg);
-  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
@@ -280,33 +294,8 @@
   color: var(--soft);
 }
 
-.check-lot__sentence {
-  font-size: var(--text-lg);
-  line-height: 1.4;
-  text-wrap: pretty;
-}
-
-.check-lot__facts {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--space-1) var(--space-4);
-  margin: var(--space-3) 0 var(--space-4);
-  font-size: var(--text-sm);
-}
-
-.check-lot__facts dt {
-  color: var(--soft);
-}
-
-.check-lot__facts dd {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
 .check-lot__field {
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
-  border-top: 1px dashed var(--line);
+  margin-block: var(--space-4);
   animation: check-open 0.45s var(--ease) both;
 }
 
@@ -324,8 +313,12 @@
 
 /* the green-up strip chart: one dot per field */
 .check-chart {
-  margin-bottom: var(--space-2);
+  margin-bottom: var(--space-3);
   overflow-x: auto;
+}
+
+.check-chart figcaption {
+  margin-top: var(--space-1);
 }
 
 .check-chart__svg {
@@ -347,14 +340,14 @@
 }
 
 .check-chart__axis {
-  stroke: var(--ink);
+  stroke: var(--line);
   stroke-width: 1.5;
 }
 
 .check-chart__note,
 .check-chart__tick {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   fill: var(--soft);
 }
 
@@ -363,9 +356,14 @@
 }
 
 .check-chart__row {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 700;
   fill: var(--ink);
+}
+
+.check-chart__count {
+  font-size: 15px;
+  fill: var(--soft);
 }
 
 .check-dot {
@@ -410,12 +408,13 @@
 
 @media (max-width: 64rem) {
   .check-row {
-    grid-template-columns: 1.5rem minmax(0, 1fr);
+    grid-template-columns: 2rem minmax(0, 1fr);
     grid-template-areas:
       "box     claim"
       ".       how"
       "control control"
-      "result  result";
+      "result  result"
+      "more    more";
   }
 
   .check-control {
@@ -435,21 +434,6 @@
 
   .check-form .btn {
     justify-self: start;
-  }
-
-  .check-facts,
-  .check-lot__facts {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
-
-  .check-facts {
-    padding: var(--space-4);
-  }
-
-  .check-facts dd + dt,
-  .check-lot__facts dd + dt {
-    margin-top: var(--space-2);
   }
 
   .check-lot {
@@ -478,16 +462,8 @@
     animation: none;
   }
 
+  .check-box,
   .check-box svg {
     transition: none;
   }
-}
-
-.check-lot__how > summary {
-  cursor: pointer;
-  color: var(--ink);
-}
-
-.check-lot__how > p {
-  margin-top: var(--space-2);
 }

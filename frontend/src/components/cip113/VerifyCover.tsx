@@ -72,7 +72,7 @@ export function VerifyCover({ initial = "", onPass }: VerifyCoverProps) {
       <div className="check-result" aria-live="polite">
         {running && (
           <p className="status status--running">
-            <span className="spinner" aria-hidden="true" /> Reading this farmer's covers from preprod…
+            <span className="spinner" aria-hidden="true" /> Reading covers from preprod…
           </p>
         )}
         {state.status === "error" && (
@@ -88,9 +88,13 @@ export function VerifyCover({ initial = "", onPass }: VerifyCoverProps) {
 
 function Covers({ found }: { found: Found }) {
   const { covers } = found;
+  const n = covers.length;
   return (
     <>
-      {covers.length > 0 && (
+      <p className={n > 0 ? "check-say check-say--ok" : "check-say"}>
+        {n > 0 ? `${n} active cover${n === 1 ? "" : "s"}.` : "No active cover."}
+      </p>
+      {n > 0 && (
         <ul className="check-covers">
           {covers.map((c) => (
             <li key={c.coverName}>
@@ -104,20 +108,23 @@ function Covers({ found }: { found: Found }) {
           ))}
         </ul>
       )}
-      <p className="check-say">
-        {lenderSentence(
-          covers.map((c) => ({ batch: c.datum.batch, bag: c.datum.index, claimUntil: c.datum.claimUntil })),
-          (b) => shortHash(b, 6),
-        )}
-        {covers.length > 0 && " A cover can't be moved or sold, so it belongs to this farmer. A lender can rely on it."}
-      </p>
-      <p className="small muted">
-        Farmer key{" "}
-        <span className="mono" title={found.keyHash}>
-          {shortHash(found.keyHash, 6)}
-        </span>
-        , checked on preprod just now.
-      </p>
+      <details className="check-more">
+        <summary>What was read</summary>
+        <p>
+          {lenderSentence(
+            covers.map((c) => ({ batch: c.datum.batch, bag: c.datum.index, claimUntil: c.datum.claimUntil })),
+            (b) => shortHash(b, 6),
+          )}
+          {n > 0 && " A cover can't be moved or sold, so it belongs to this farmer. A lender can rely on it."}
+        </p>
+        <p>
+          Farmer key{" "}
+          <span className="mono" title={found.keyHash}>
+            {shortHash(found.keyHash, 6)}
+          </span>
+          , read from preprod just now. No account, no login.
+        </p>
+      </details>
     </>
   );
 }
