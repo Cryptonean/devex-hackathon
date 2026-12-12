@@ -67,9 +67,10 @@ type ActionButtonProps = {
   /** A reason the step cannot run, shown instead of the button being live. */
   blocked?: string;
   kind?: "primary" | "quiet";
+  small?: boolean;
 };
 
-export function ActionButton({ label, action, onRun, gate, now = Date.now(), blocked, kind = "primary" }: ActionButtonProps) {
+export function ActionButton({ label, action, onRun, gate, now = Date.now(), blocked, kind = "primary", small }: ActionButtonProps) {
   const { state } = action;
   const running = state.status === "running";
   const early = gate?.state === "early";
@@ -78,7 +79,13 @@ export function ActionButton({ label, action, onRun, gate, now = Date.now(), blo
   return (
     <div className="action">
       <div className="action__row">
-        <button type="button" className={`btn btn--${kind}`} disabled={disabled} onClick={onRun} aria-busy={running}>
+        <button
+          type="button"
+          className={`btn btn--${kind}${small ? " btn--sm" : ""}`}
+          disabled={disabled}
+          onClick={onRun}
+          aria-busy={running}
+        >
           {running ? "Working…" : label}
         </button>
         {early && gate?.at !== undefined && (
