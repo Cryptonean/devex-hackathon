@@ -1,0 +1,350 @@
+{
+ "version": 1,
+ "recordedAt": 1796976000000,
+ "durationMs": 392000,
+ "batchName": "e68eeed637f26ada2e25ae3c777c39e1a51da3b20531f9d2e2820a3274e095da",
+ "farmerAddress": "addr_test1qqsampledevonlysampledevonlysampledevonlysample0xkpg6",
+ "terms": {
+  "payoutPerBag": "20000000",
+  "upfrontPerBag": "12000000",
+  "vestMs": 60000,
+  "sellBy": 1796976150000,
+  "claimFromMs": 0,
+  "claimUntilMs": 120000
+ },
+ "activatedAt": 1796976060000,
+ "claimUntil": 1796976180000,
+ "steps": {
+  "fund": {
+   "status": "done",
+   "txHash": "0101010101010101010101010101010101010101010101010101010101010101",
+   "note": "In a block"
+  },
+  "register": {
+   "status": "done",
+   "txHash": "0202020202020202020202020202020202020202020202020202020202020202",
+   "note": "In a block",
+   "detail": [
+    "160 tUSD locked for 8 bags",
+    "Protocol fee: 0.4 tUSD"
+   ]
+  },
+  "activate1": {
+   "status": "done",
+   "txHash": "0303030303030303030303030303030303030303030303030303030303030303",
+   "note": "In a block"
+  },
+  "activate2": {
+   "status": "done",
+   "txHash": "0404040404040404040404040404040404040404040404040404040404040404",
+   "note": "In a block"
+  },
+  "weather": {
+   "status": "done",
+   "txHash": "0505050505050505050505050505050505050505050505050505050505050505",
+   "note": "In a block"
+  },
+  "transfer": {
+   "status": "done",
+   "note": "Refused by the contract",
+   "detail": [
+    "Refused by script f762c832a1b07d1e2c5e4c0cbd4b55e0b6a0f1c9d8e7a6b5c4d348b5: covers can't be moved"
+   ]
+  },
+  "claim": {
+   "status": "done",
+   "note": "Signed by 3 of 3",
+   "detail": [
+    "The photo shows seed that did not sprout (95% sure). The field shows tilled planting ridges and holes with bare soil and virtually no emerged crop seedlings.",
+    "The photo has no GPS tag, so where it was taken was not checked.",
+    "Satellite images show no green-up after planting (NDVI 0.10 before planting, 0.08 after). Sentinel-2, 4 clear image(s) before planting and 2 after.",
+    "The field is cropland on the ESA WorldCover 2021 map. Demo farm near Mukono, Uganda, used because the field pin is the demo farm; its checks are for a past planting on 2026-09-01.",
+    "It is too early for the Seed-Lot Index on this lot: it needs 3 weeks after activation.",
+    "There was enough rain for seed to sprout (70.7 mm in 14 days). Open-Meteo 70.7 mm, NASA POWER 176.2 mm, 2026-09-08 to 2026-09-21.",
+    "This batch has 1 claim(s), at least the 1 needed.",
+    "The committee approved: 3 of 3 members, at least the 2 needed."
+   ],
+   "claim": {
+    "id": "5a826318-4558-465c-92a3-4266ed4278ac",
+    "decision": "approved",
+    "reasons": [
+     "The photo shows seed that did not sprout (95% sure). The field shows tilled planting ridges and holes with bare soil and virtually no emerged crop seedlings.",
+     "The photo has no GPS tag, so where it was taken was not checked.",
+     "Satellite images show no green-up after planting (NDVI 0.10 before planting, 0.08 after). Sentinel-2, 4 clear image(s) before planting and 2 after.",
+     "The field is cropland on the ESA WorldCover 2021 map. Demo farm near Mukono, Uganda, used because the field pin is the demo farm; its checks are for a past planting on 2026-09-01.",
+     "It is too early for the Seed-Lot Index on this lot: it needs 3 weeks after activation.",
+     "There was enough rain for seed to sprout (70.7 mm in 14 days). Open-Meteo 70.7 mm, NASA POWER 176.2 mm, 2026-09-08 to 2026-09-21.",
+     "This batch has 1 claim(s), at least the 1 needed.",
+     "The committee approved: 3 of 3 members, at least the 2 needed."
+    ],
+    "evidence": "c76b3917c2833cee7e32dca01b12bf97d54f86627e07eb0ff5fbb49f32ecf4bf",
+    "validUntil": 1797055189868,
+    "committee": {
+     "quorum": 2,
+     "members": [
+      {
+       "member": 0,
+       "name": "Photo AI",
+       "vote": "approve",
+       "reasons": [
+        "The photo shows seed that did not sprout (95% sure). The field shows tilled planting ridges and holes with bare soil and virtually no emerged crop seedlings.",
+        "The photo has no GPS tag, so where it was taken was not checked."
+       ]
+      },
+      {
+       "member": 1,
+       "name": "Satellite",
+       "vote": "approve",
+       "reasons": [
+        "Satellite images show no green-up after planting (NDVI 0.10 before planting, 0.08 after). Sentinel-2, 4 clear image(s) before planting and 2 after.",
+        "The field is cropland on the ESA WorldCover 2021 map. Demo farm near Mukono, Uganda, used because the field pin is the demo farm; its checks are for a past planting on 2026-09-01.",
+        "It is too early for the Seed-Lot Index on this lot: it needs 3 weeks after activation."
+       ]
+      },
+      {
+       "member": 2,
+       "name": "Weather and records",
+       "vote": "approve",
+       "reasons": [
+        "There was enough rain for seed to sprout (70.7 mm in 14 days). Open-Meteo 70.7 mm, NASA POWER 176.2 mm, 2026-09-08 to 2026-09-21.",
+        "This batch has 1 claim(s), at least the 1 needed."
+       ]
+      }
+     ]
+    },
+    "votes": [
+     {
+      "member": 0,
+      "signature": "e3bba967fe708496e0039af3649d27a0d273a7bb1a1b20fef9b6362a8fff0eef57d41d82b3c52a47f5447b38079047940d983649aeed761772cb0b18a787ac0f"
+     },
+     {
+      "member": 1,
+      "signature": "3cc59bb1f23125beef27b48fdddccbc7af70578f5a325cffb07744dddf1dd168c5ee82b641bcba7dc7ca5bdf4e93d916c1800808610408f00273d8d6ed51890f"
+     },
+     {
+      "member": 2,
+      "signature": "f4d06a8064d5cca8269fa2e43a579af5623c780d65eeefcad3dd254b67bdae8fac5a93b2e77318286c7972890026ec60fd1669407d9b1cdc2dc72aa5cd1c6b08"
+     }
+    ],
+    "field": {
+     "lat": 0.34496,
+     "lon": 32.71154,
+     "source": "demo"
+    }
+   }
+  },
+  "pay": {
+   "status": "done",
+   "txHash": "0606060606060606060606060606060606060606060606060606060606060606",
+   "note": "In a block",
+   "detail": [
+    "12 tUSD now, 8 tUSD over one minute"
+   ]
+  },
+  "lot": {
+   "status": "done",
+   "note": "Flagged",
+   "lot": {
+    "batchName": "44656d6f206c6f742041",
+    "status": "flagged",
+    "score": 0,
+    "fields": [
+     {
+      "lat": 0.34496,
+      "lon": 32.71154,
+      "greenUp": -0.02,
+      "before": 0.102,
+      "after": 0.082,
+      "status": "not_green",
+      "plantedAt": 1788220800000
+     },
+     {
+      "lat": 0.33312,
+      "lon": 32.70671,
+      "greenUp": -0.01,
+      "before": 0.144,
+      "after": 0.134,
+      "status": "not_green",
+      "plantedAt": 1788220800000
+     },
+     {
+      "lat": 0.33312,
+      "lon": 32.70004,
+      "greenUp": 0.06,
+      "before": 0.235,
+      "after": 0.295,
+      "status": "not_green",
+      "plantedAt": 1788220800000
+     },
+     {
+      "lat": 0.33646,
+      "lon": 32.69338,
+      "greenUp": 0.026,
+      "before": 0.269,
+      "after": 0.295,
+      "status": "not_green",
+      "plantedAt": 1788220800000
+     },
+     {
+      "lat": 0.35646,
+      "lon": 32.69338,
+      "greenUp": 0.011,
+      "before": 0.313,
+      "after": 0.324,
+      "status": "not_green",
+      "plantedAt": 1788220800000
+     }
+    ],
+    "controls": [
+     {
+      "lat": 0.33979,
+      "lon": 32.70338,
+      "greenUp": 0.271,
+      "before": 0.154,
+      "after": 0.425,
+      "status": "green",
+      "plantedAt": 1788220800000
+     },
+     {
+      "lat": 0.33312,
+      "lon": 32.72004,
+      "greenUp": 0.155,
+      "before": 0.157,
+      "after": 0.312,
+      "status": "green",
+      "plantedAt": 1788220800000
+     },
+     {
+      "lat": 0.32646,
+      "lon": 32.70004,
+      "greenUp": null,
+      "before": 0.351,
+      "after": null,
+      "status": "inconclusive",
+      "plantedAt": 1788220800000
+     },
+     {
+      "lat": 0.32313,
+      "lon": 32.72337,
+      "greenUp": 0.093,
+      "before": 0.466,
+      "after": 0.559,
+      "status": "green",
+      "plantedAt": 1788220800000
+     },
+     {
+      "lat": 0.32313,
+      "lon": 32.69671,
+      "greenUp": -0.083,
+      "before": 0.362,
+      "after": 0.279,
+      "status": "not_green",
+      "plantedAt": 1788220800000
+     },
+     {
+      "lat": 0.31646,
+      "lon": 32.70004,
+      "greenUp": 0.073,
+      "before": 0.468,
+      "after": 0.541,
+      "status": "green",
+      "plantedAt": 1788220800000
+     },
+     {
+      "lat": 0.31312,
+      "lon": 32.70004,
+      "greenUp": 0.052,
+      "before": 0.354,
+      "after": 0.406,
+      "status": "green",
+      "plantedAt": 1788220800000
+     },
+     {
+      "lat": 0.37646,
+      "lon": 32.69671,
+      "greenUp": -0.043,
+      "before": 0.421,
+      "after": 0.378,
+      "status": "green",
+      "plantedAt": 1788220800000
+     },
+     {
+      "lat": 0.34646,
+      "lon": 32.67671,
+      "greenUp": -0.011,
+      "before": 0.052,
+      "after": 0.041,
+      "status": "not_green",
+      "plantedAt": 1788220800000
+     },
+     {
+      "lat": 0.34313,
+      "lon": 32.67338,
+      "greenUp": -0.023,
+      "before": 0.168,
+      "after": 0.145,
+      "status": "not_green",
+      "plantedAt": 1788220800000
+     },
+     {
+      "lat": 0.30979,
+      "lon": 32.73671,
+      "greenUp": 0.117,
+      "before": 0.372,
+      "after": 0.489,
+      "status": "green",
+      "plantedAt": 1788220800000
+     },
+     {
+      "lat": 0.30313,
+      "lon": 32.72337,
+      "greenUp": 0.097,
+      "before": 0.657,
+      "after": 0.754,
+      "status": "green",
+      "plantedAt": 1788220800000
+     },
+     {
+      "lat": 0.37979,
+      "lon": 32.68337,
+      "greenUp": 0.12,
+      "before": 0.673,
+      "after": 0.793,
+      "status": "green",
+      "plantedAt": 1788220800000
+     }
+    ],
+    "method": "Demo lot: real data, simulated lot. The fields are ESA WorldCover cropland points within 5 km of the demo farm near Mukono, Uganda, each judged on real Sentinel-2 images for a planting on 2026-09-01. Which fields belong to this lot is simulated: the demo grouped fields that did not green up. Its 13 controls are all the other points. Each field's Sentinel-2 green-up, as in the claim check: NDVI 3 to 8 weeks after planting against the 60 days before. Flagged when at least 60% of the lot's fields show no green-up and at least 60% of the controls did; healthy when most of the lot's fields greened. Score: 100 × the lot's green share ÷ the controls' green share, capped at 100.",
+    "demo": true,
+    "anchorTx": null
+   }
+  },
+  "weatherPaid": {
+   "status": "done",
+   "txHash": "0707070707070707070707070707070707070707070707070707070707070707",
+   "note": "Paid automatically",
+   "detail": [
+    "Photo AI (Open-Meteo): 16.9 mm, under 20 mm",
+    "Satellite (NASA POWER): 3.4 mm, under 20 mm",
+    "Weather and records (mean of the sources): 10.2 mm, under 20 mm",
+    "3 of 3 readings under 20 mm: 2 needed → payout",
+    "Demo reading: the real rainfall at the demo farm in a past dry spell (2026-06-16 to 2026-06-29), not in this window"
+   ]
+  },
+  "collect": {
+   "status": "done",
+   "txHash": "0808080808080808080808080808080808080808080808080808080808080808",
+   "note": "The farmer has all 20 tUSD"
+  },
+  "expire": {
+   "status": "done",
+   "txHash": "0909090909090909090909090909090909090909090909090909090909090909",
+   "note": "The cover's ADA is back with the farmer"
+  },
+  "close": {
+   "status": "done",
+   "txHash": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+   "note": "140 tUSD back to the company"
+  }
+ }
+}
