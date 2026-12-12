@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { type BeatId, voiceUrl } from "./beats";
-
-// The spoken lines. Sound starts off and the choice is remembered. Browsers
-// refuse to play before the viewer has touched the page: then the button
-// shows "Sound off" without forgetting that they wanted it on.
+// The spoken lines, one audio file per line id (`urlOf`). Sound starts off
+// and the choice is remembered, for the whole site. Browsers refuse to play
+// before the viewer has touched the page: then the button shows "Sound off"
+// without forgetting that they wanted it on.
 
 const KEY = "seedproof.sound";
 
@@ -24,12 +23,12 @@ function save(on: boolean): void {
   }
 }
 
-export type Voice = {
+export type Voice<Id extends string> = {
   /** Sound is on and the browser lets it play. */
   on: boolean;
   toggle: () => void;
   /** Speak a beat's line; `next` is loaded meanwhile so it starts on time. */
-  say: (id: BeatId, next?: BeatId) => void;
+  say: (id: Id, next?: Id) => void;
   /** The line's time is over (the audio has ended by then). */
   done: () => void;
   pause: () => void;
@@ -37,14 +36,14 @@ export type Voice = {
   stop: () => void;
 };
 
-export function useVoice(): Voice {
+export function useVoice<Id extends string>(urlOf: (id: Id) => string): Voice<Id> {
   const [saved, setSaved] = useState(readSaved);
   const [blocked, setBlocked] = useState(false);
   const on = saved && !blocked;
   const onRef = useRef(on);
   onRef.current = on;
   const line = useRef<{ audio?: HTMLAudioElement; speaking: boolean }>({ speaking: false });
-  const next = useRef<{ id: BeatId; audio: HTMLAudioElement }>();
+  const next = useRef<{ id: Id; audio: HTMLAudioElement }>();
   const paused = useRef(false);
 
   const play = useCallback((audio: HTMLAudioElement) => {
@@ -54,14 +53,15 @@ export function useVoice(): Voice {
     });
   }, []);
 
-  const load = (id: BeatId): HTMLAudioElement => {
-    const audio = new Audio(voiceUrl(id));
+  // ponytail: `urlOf` is read once, as the callbacks are made: pass a module-level function.
+  const load = (id: Id): HTMLAudioElement => {
+    const audio = new Audio(urlOf(id));
     audio.preload = "auto";
     return audio;
   };
 
   const say = useCallback(
-    (id: BeatId, after?: BeatId) => {
+    (id: Id, after?: Id) => {
       line.current.audio?.pause();
       line.current = { speaking: true };
       if (!onRef.current) return;

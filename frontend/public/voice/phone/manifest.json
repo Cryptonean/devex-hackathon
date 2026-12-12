@@ -1,0 +1,56 @@
+{
+  "1": {
+    "hash": "a6eb4e372127550f",
+    "say": "A farmer buys certified maize seed. Inside the bag is a code.",
+    "voiceId": "bIHbv24MWmeRgasZH58o",
+    "model": "eleven_multilingual_v2"
+  },
+  "2": {
+    "hash": "bc832407d2d0211c",
+    "say": "No smartphone, no app. On any basic phone, dial star, three eight four, star, seven, hash.",
+    "voiceId": "bIHbv24MWmeRgasZH58o",
+    "model": "eleven_multilingual_v2"
+  },
+  "3": {
+    "hash": "09c1cedc2a116d1a",
+    "say": "Choose one, to cover the seed bag.",
+    "voiceId": "bIHbv24MWmeRgasZH58o",
+    "model": "eleven_multilingual_v2"
+  },
+  "4": {
+    "hash": "cc971208dfac3dc3",
+    "say": "Type the code from inside the bag.",
+    "voiceId": "bIHbv24MWmeRgasZH58o",
+    "model": "eleven_multilingual_v2"
+  },
+  "5": {
+    "hash": "3f958fc6df68203e",
+    "say": "Covered, on Cardano. The wallet is kept for the farmer, the way mobile money is.",
+    "voiceId": "bIHbv24MWmeRgasZH58o",
+    "model": "eleven_multilingual_v2"
+  },
+  "6": {
+    "hash": "0e7852aa6669ff3a",
+    "say": "Weeks later... the seeds did not sprout.",
+    "voiceId": "bIHbv24MWmeRgasZH58o",
+    "model": "eleven_multilingual_v2"
+  },
+  "7": {
+    "hash": "5c1f043ff3fcf612",
+    "say": "Dial again, and choose three. No photo needed.",
+    "voiceId": "bIHbv24MWmeRgasZH58o",
+    "model": "eleven_multilingual_v2"
+  },
+  "8": {
+    "hash": "ff1569027139b602",
+    "say": "Satellites check the field. The committee agrees, and the contract pays.",
+    "voiceId": "bIHbv24MWmeRgasZH58o",
+    "model": "eleven_multilingual_v2"
+  },
+  "9": {
+    "hash": "d32f7a51c5930dd0",
+    "say": "Paid in test dollars, on Cardano, to a phone with no wallet app.",
+    "voiceId": "bIHbv24MWmeRgasZH58o",
+    "model": "eleven_multilingual_v2"
+  }
+}

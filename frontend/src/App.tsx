@@ -169,7 +169,7 @@ export function App() {
         />
       </>
     ),
-    phone: () => <Phone />,
+    phone: (inView) => <Phone inView={inView} />,
     check: () => <Check farmerAddress={wallets.farmer?.address} />,
   };
 

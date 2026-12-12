@@ -1,16 +1,17 @@
 /* Phone: a dark bar phone with a pale green screen on the left; the title,
-   three steps beside the seed bag, and one quiet row of extras on the right.
-   The screen's green is a mix of the page and the band, no new colour. */
+   three steps, the seed bag and one quiet row of extras in the middle; the
+   video of the menu on the right (tour.css). The screen's green is a mix of
+   the page and the band, no new colour. */
 
 .phone-screen {
   display: grid;
-  grid-template-columns: minmax(17rem, 20rem) minmax(0, 1fr);
+  grid-template-columns: minmax(17rem, 20rem) minmax(0, 1fr) minmax(16rem, 22rem);
   grid-template-rows: auto auto 1fr;
   grid-template-areas:
-    "device intro"
-    "device try"
-    "device more";
-  gap: var(--space-12) var(--space-16);
+    "device intro tour"
+    "device try tour"
+    "device more tour";
+  gap: var(--space-8) var(--space-12);
   align-items: start;
 }
 
@@ -59,6 +60,14 @@
   background: var(--band);
   color: var(--band-ink);
   font: 700 var(--text-sm) / 1 var(--font-mono);
+}
+
+.phone-tour {
+  grid-area: tour;
+  justify-self: center;
+  width: 100%;
+  max-width: 22rem;
+  margin-top: var(--space-6);
 }
 
 .phone-more {
@@ -398,17 +407,40 @@
   margin-top: var(--space-2);
 }
 
-/* ---------- one column ---------- */
+/* ---------- two columns: the video under the title ---------- */
+
+@media (max-width: 78rem) {
+  .phone-screen {
+    grid-template-columns: minmax(17rem, 20rem) minmax(0, 1fr);
+    grid-template-areas:
+      "device intro"
+      "device tour"
+      "device try"
+      "device more";
+  }
+
+  .phone-tour {
+    justify-self: start;
+    margin-top: 0;
+  }
+}
+
+/* ---------- one column: the video before the phone ---------- */
 
 @media (max-width: 52rem) {
   .phone-screen {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       "intro"
+      "tour"
       "device"
       "try"
       "more";
     gap: var(--space-12);
+  }
+
+  .phone-tour {
+    justify-self: center;
   }
 }
 

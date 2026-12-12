@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { FeaturePhone } from "../components/phone/FeaturePhone";
+import { PhoneTour } from "../components/phone/PhoneTour";
 import { SeedBagCard } from "../components/phone/SeedBagCard";
 import { currentLocation, DEMO_FIELD } from "../lib/location";
 import { BOT_LINK, type DemoBag, DIAL, dialUssd, fetchDemoBag, newDemoPhone, newSessionId } from "../lib/phone";
@@ -9,6 +10,7 @@ import { BOT_LINK, type DemoBag, DIAL, dialUssd, fetchDemoBag, newDemoPhone, new
 // is one USSD request to the verifier, carrying the session's inputs so far
 // joined by "*", as a mobile network's gateway sends them. The verifier holds
 // the phone's wallet and signs for it, the way mobile money holds funds.
+// Beside it, a short video plays the menu through first (PhoneTour).
 
 const NUMBER_KEY = "seedproof.phone.number";
 const IDLE = "Seedproof demo phone";
@@ -25,7 +27,8 @@ function savedNumber(): string {
   return made;
 }
 
-export function Phone() {
+export function Phone({ inView }: { inView: boolean }) {
+  const deviceRef = useRef<HTMLDivElement>(null);
   const [number, setNumber] = useState(savedNumber);
   const [session, setSession] = useState<Session | null>(null);
   const [screen, setScreen] = useState(IDLE);
@@ -85,6 +88,9 @@ export function Phone() {
     await send(newSessionId(), ["4", "2", `${at.lat},${at.lon}`]);
   };
 
+  // "Test yourself" in the video: the cursor goes to the phone's input line.
+  const tryIt = () => deviceRef.current?.querySelector("input")?.focus();
+
   const newNumber = () => {
     if (!confirm("Use a new phone number? It gets a new phone wallet; covers on this number stay with it.")) return;
     const made = newDemoPhone();
@@ -100,7 +106,11 @@ export function Phone() {
         <p className="lede">Any basic phone or Telegram. Same menu, same contract.</p>
       </header>
 
-      <div className="phone-device">
+      <div className="phone-tour">
+        <PhoneTour inView={inView} onTry={tryIt} />
+      </div>
+
+      <div className="phone-device" ref={deviceRef}>
         <FeaturePhone
           number={number}
           screen={screen}

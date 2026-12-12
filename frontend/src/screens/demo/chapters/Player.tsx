@@ -6,7 +6,7 @@ import { shortHash, txLink } from "../../../lib/format";
 import { fetchImagery, imageryTarget } from "../../../lib/imagery";
 import type { RecordedRun, RunFacts, Steps } from "../../../lib/replay";
 import { CHIP, STEP_COPY } from "../copy";
-import { type Beat, BEATS, CHAPTERS, type ChapterNo, firstBeat, latestCue, planNext, skippedHere } from "./beats";
+import { type Beat, BEATS, CHAPTERS, type ChapterNo, firstBeat, latestCue, planNext, skippedHere, voiceUrl } from "./beats";
 import { CHAPTER_MODULES } from "./index";
 import { CANCEL, isCancel, refsOf, Tk } from "./kit";
 import { Icon } from "./parts";
@@ -80,7 +80,7 @@ class Loop {
 }
 
 export function Player({ source, paused, hold, onPick, restart, onEnd }: PlayerProps) {
-  const voice = useVoice();
+  const voice = useVoice(voiceUrl);
   const [visit, setVisit] = useState<Visit>();
   /** The beat on screen (-1 before the first). */
   const [at, setAt] = useState(-1);

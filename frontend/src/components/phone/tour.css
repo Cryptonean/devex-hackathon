@@ -1,0 +1,375 @@
+/* The phone video: a dark, upright frame with the handset's own screen, keys
+   and seed bag (phone.css) inside, so it reads as the phone beside it.
+   Progress runs along the top in one bar per scene; captions sit at the
+   bottom. Paused, everything in it holds still. Its place on the page is in
+   phone.css, with the rest of the layout. */
+
+.tour {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--space-4);
+  aspect-ratio: 9 / 16;
+  padding: var(--space-4);
+  border-radius: 1.5rem;
+  background: radial-gradient(120% 70% at 50% 40%, color-mix(in srgb, var(--band) 38%, var(--ink)), var(--ink) 72%);
+  color: var(--page);
+  overflow: hidden;
+  box-shadow:
+    inset 0 2px 0 color-mix(in srgb, var(--page) 14%, transparent),
+    0 28px 40px -20px color-mix(in srgb, var(--ink) 70%, transparent);
+}
+
+/* Important: an `animation` shorthand further down would set it running again. */
+.tour.is-paused,
+.tour.is-paused * {
+  animation-play-state: paused !important;
+}
+
+/* ---------- progress and pause ---------- */
+
+.tour__top {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--space-3) var(--space-2);
+}
+
+.tour__segs {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 4px;
+}
+
+.tour__seg {
+  flex: 1;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--page) 24%, transparent);
+}
+
+.tour__seg i {
+  display: block;
+  height: 100%;
+  background: var(--page);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.tour__seg.is-done i {
+  transform: none;
+}
+
+/* Its length comes from the scene, inline. */
+.tour__seg.is-now i {
+  animation: tour-fill linear forwards;
+}
+
+.tour__label {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
+.tour__ctls {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.tour__ic {
+  width: 1.05rem;
+  height: 1.05rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tour__ctl {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--page) 14%, transparent);
+  color: var(--page);
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease);
+}
+
+.tour__ctl:hover {
+  background: color-mix(in srgb, var(--page) 26%, transparent);
+}
+
+.tour__ctl:focus-visible,
+.tour .btn:focus-visible {
+  outline: 3px solid var(--page);
+  outline-offset: 2px;
+}
+
+/* ---------- the picture ---------- */
+
+.tour__stage {
+  position: relative;
+}
+
+.tour__view {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  opacity: 0;
+  transform: scale(0.97);
+  transition:
+    opacity 300ms var(--ease),
+    transform 300ms var(--ease);
+}
+
+.tour__view.is-on {
+  opacity: 1;
+  transform: none;
+}
+
+.tour .phone-lcd {
+  width: 100%;
+  font-size: 0.9rem;
+}
+
+.tour .phone-lcd__text {
+  height: 11.5em;
+  overflow: hidden;
+}
+
+.tour .phone-lcd__line {
+  min-height: 1.9em;
+}
+
+.tour .phone-bag {
+  flex: none;
+  width: 100%;
+  max-width: none;
+  color: var(--ink);
+}
+
+.tour__keyslot {
+  display: grid;
+  place-items: center;
+  height: 3rem;
+}
+
+.tour__key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.25rem;
+  padding: var(--space-2) var(--space-4);
+  font: 600 1.25rem / 1.1 var(--font-mono);
+  cursor: default;
+  animation: tour-press 650ms var(--ease) forwards;
+}
+
+.tour__key.phone-key--call {
+  font: 700 var(--text-sm) / 1.4 var(--font);
+}
+
+.tour__card {
+  font: 400 clamp(2.5rem, 2rem + 2vw, 3.25rem) / 1 var(--font-display);
+  text-align: center;
+}
+
+/* ---------- captions ---------- */
+
+.tour__sub {
+  min-height: 4.2em;
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.tour__sub span {
+  display: block;
+  animation: tour-rise 350ms var(--ease) both;
+}
+
+/* ---------- the start: one big play button over the first picture ---------- */
+
+.tour__poster {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  border: 0;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--ink) 86%, transparent);
+  backdrop-filter: blur(4px);
+  color: var(--page);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.tour__play {
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  margin-bottom: var(--space-2);
+  padding-left: 4px;
+  border-radius: 50%;
+  background: var(--page);
+  color: var(--ink);
+  box-shadow: 0 10px 24px -8px color-mix(in srgb, var(--ink) 80%, transparent);
+  transition:
+    transform var(--fast) var(--ease),
+    background-color var(--fast) var(--ease);
+}
+
+.tour__poster:hover .tour__play {
+  transform: scale(1.06);
+  background: var(--paper);
+}
+
+.tour__poster:focus-visible {
+  outline: 3px solid var(--page);
+  outline-offset: -6px;
+}
+
+.tour__poster-title {
+  font: 400 2.25rem / 1.05 var(--font-display);
+}
+
+.tour__poster-note {
+  font-size: var(--text-sm);
+  opacity: 0.85;
+}
+
+.tour__credit {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
+/* ---------- the end: play again, or try the phone ---------- */
+
+.tour__end {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  text-align: center;
+  background: color-mix(in srgb, var(--ink) 84%, transparent);
+  backdrop-filter: blur(4px);
+  animation: tour-fade 300ms var(--ease) both;
+}
+
+.tour__end-title {
+  font: 400 2.75rem / 1 var(--font-display);
+}
+
+.tour__end-note {
+  max-width: 16rem;
+  font-size: var(--text-sm);
+  opacity: 0.85;
+}
+
+.tour__end-btns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.tour__end .btn {
+  align-items: center;
+}
+
+.tour .tour__again {
+  background: transparent;
+  color: var(--page);
+  box-shadow: inset 0 0 0 2px var(--page);
+}
+
+.tour .tour__again:hover {
+  background: color-mix(in srgb, var(--page) 14%, transparent);
+}
+
+.tour .tour__try {
+  background: var(--page);
+  color: var(--ink);
+}
+
+.tour .tour__try:hover {
+  background: var(--paper);
+}
+
+@keyframes tour-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes tour-press {
+  0% {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.9);
+  }
+  20% {
+    opacity: 1;
+    transform: none;
+  }
+  35% {
+    transform: translateY(2px) scale(0.96);
+  }
+  50% {
+    transform: none;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes tour-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.4rem);
+  }
+}
+
+@keyframes tour-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour__view {
+    transform: none;
+    transition: none;
+  }
+
+  .tour__key,
+  .tour__sub span,
+  .tour__end {
+    animation: none;
+  }
+}
