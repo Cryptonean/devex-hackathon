@@ -1,6 +1,6 @@
 import { type KeyboardEvent, useState } from "react";
 
-import { shortHash } from "../lib/format";
+import { readableName } from "../lib/format";
 import { DEMO_PLANTED_AT } from "../lib/location";
 import {
   type FieldResult,
@@ -16,7 +16,9 @@ import {
 } from "../lib/lots";
 import { SatelliteView } from "./SatelliteView";
 import { TxRef } from "./Step";
+// SatelliteView needs its sat__ styles from evidence.css; the card itself is styled in check.css.
 import "./evidence.css";
+import "../screens/check.css";
 
 // One seed lot in the index: its score, its status, and every field sown
 // from it against the nearby fields, by how much they greened. A field opens
@@ -54,7 +56,7 @@ function LotChart({ lot, picked, onPick }: { lot: Lot; picked?: Picked; onPick: 
       return (
         <g
           key={`${kind}${n}`}
-          className={`dot dot--${outcome}${isPicked ? " dot--picked" : ""}`}
+          className={`check-dot check-dot--${outcome}${isPicked ? " check-dot--picked" : ""}`}
           role="button"
           tabIndex={0}
           aria-label={label}
@@ -71,26 +73,26 @@ function LotChart({ lot, picked, onPick }: { lot: Lot; picked?: Picked; onPick: 
   const rise = xOf(GREEN_RISE);
 
   return (
-    <figure className="lotchart">
-      <svg viewBox={`0 0 ${W} 156`} className="lotchart__svg" aria-labelledby={`chart-${lot.batchName}`}>
+    <figure className="check-chart">
+      <svg viewBox={`0 0 ${W} 156`} className="check-chart__svg" aria-labelledby={`chart-${lot.batchName}`}>
         <title id={`chart-${lot.batchName}`}>
           Green-up of {lot.fields.length} fields sown from this lot and {lot.controls.length} nearby fields, from{" "}
           {GREEN_UP_MIN} to {GREEN_UP_MAX} NDVI
         </title>
-        <rect x={rise} y={14} width={W - RIGHT - rise} height={AXIS_Y - 20} className="lotchart__green" />
-        <line x1={rise} x2={rise} y1={14} y2={AXIS_Y} className="lotchart__rise" />
-        <text x={rise + 6} y={26} className="lotchart__note">
+        <rect x={rise} y={14} width={W - RIGHT - rise} height={AXIS_Y - 20} className="check-chart__green" />
+        <line x1={rise} x2={rise} y1={14} y2={AXIS_Y} className="check-chart__rise" />
+        <text x={rise + 6} y={26} className="check-chart__note">
           greened (+{GREEN_RISE})
         </text>
-        <text x={0} y={ROWS.lot + 4} className="lotchart__row">
+        <text x={0} y={ROWS.lot + 4} className="check-chart__row">
           This lot
         </text>
-        <text x={0} y={ROWS.control + 4} className="lotchart__row">
+        <text x={0} y={ROWS.control + 4} className="check-chart__row">
           Nearby fields
         </text>
-        <line x1={LEFT} x2={W - RIGHT} y1={AXIS_Y} y2={AXIS_Y} className="lotchart__axis" />
+        <line x1={LEFT} x2={W - RIGHT} y1={AXIS_Y} y2={AXIS_Y} className="check-chart__axis" />
         {TICKS.map((t) => (
-          <text key={t} x={xOf(t)} y={AXIS_Y + 16} textAnchor="middle" className="lotchart__tick">
+          <text key={t} x={xOf(t)} y={AXIS_Y + 16} textAnchor="middle" className="check-chart__tick">
             {t === 0 ? "0" : signed(t)}
           </text>
         ))}
@@ -112,26 +114,30 @@ export function LotCard({ lot }: { lot: Lot }) {
   const titleId = `lot-${lot.batchName}`;
 
   return (
-    <article className={`lot lot--${lot.status}`} aria-labelledby={titleId}>
-      <header className="lot__head">
-        <p className="lot__score">
-          <span className="sr-only">Score </span>
-          <span className="lot__num">{lot.score ?? "—"}</span>
-          <span className="lot__of">/100</span>
-        </p>
-        <div className="lot__title">
-          <p className="lot__kicker mono">Seed lot</p>
-          <h2 id={titleId} className="lot__name mono" title={lot.batchName}>
-            {shortHash(lot.batchName, 12)}
-          </h2>
-          <p className="lot__stamps">
-            <span className={`stamp lot__status lot__status--${lot.status}`}>{STATUS_LABEL[lot.status]}</span>
-            {lot.demo && <span className="stamp lot__demo">Demo data</span>}
+    <article className={`check-lot check-lot--${lot.status}`} aria-labelledby={titleId}>
+      <header className="check-lot__head">
+        <div className="check-lot__title">
+          <p className="check-lot__kicker">Seed lot</p>
+          <h3 id={titleId} className="check-lot__name" title={lot.batchName}>
+            {readableName(lot.batchName)}
+          </h3>
+          <p className="check-lot__stamps">
+            <span className="stamp check-lot__status">{STATUS_LABEL[lot.status]}</span>
+            {lot.demo && <span className="stamp check-lot__demo">Demo data</span>}
           </p>
         </div>
+        {lot.score === null ? (
+          <p className="check-lot__score check-lot__score--none">No score yet</p>
+        ) : (
+          <p className="check-lot__score">
+            <span className="sr-only">Score </span>
+            <span className="check-lot__num">{lot.score}</span>
+            <span className="check-lot__of"> of 100</span>
+          </p>
+        )}
       </header>
-      <p className="lot__sentence">{lotSentence(lot.status)}</p>
-      <dl className="lot__facts">
+      <p className="check-lot__sentence">{lotSentence(lot.status)}</p>
+      <dl className="check-lot__facts">
         <dt>Lot fields</dt>
         <dd>
           {greened(lot.fields)} of {lot.fields.length} greened
@@ -151,7 +157,12 @@ export function LotCard({ lot }: { lot: Lot }) {
         )}
       </dl>
       <LotChart lot={lot} picked={picked} onPick={setPicked} />
-      {lot.method && <p className="small muted">How: {lot.method}</p>}
+      {lot.method && (
+        <details className="check-lot__how small muted">
+          <summary>How the score is worked out</summary>
+          <p>{lot.method}</p>
+        </details>
+      )}
       {lot.demo && (
         <p className="small muted">
           Demo data: real Sentinel-2 history of real cropland near the demo farm in the 2026 season. Splitting those fields into
@@ -159,8 +170,8 @@ export function LotCard({ lot }: { lot: Lot }) {
         </p>
       )}
       {picked && (
-        <section className="lot__field" aria-label={`${fieldName(picked)} from space`}>
-          <p className="lot__field-head">
+        <section className="check-lot__field" aria-label={`${fieldName(picked)} from space`}>
+          <p className="check-lot__field-head">
             <strong>{fieldName(picked)}</strong>
             {picked.field.greenUp !== null && <span className="mono small"> green-up {signed(picked.field.greenUp)}</span>}
             <button type="button" className="link small" onClick={() => setPicked(undefined)}>
