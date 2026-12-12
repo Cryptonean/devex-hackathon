@@ -1,18 +1,17 @@
 import { useEffect, useState } from "react";
 
-import type { Role, RoleWallets } from "../App";
+import type { Role } from "../App";
 import { getProvider, record } from "../lib/chain";
-import { fmtUnits, shortHash } from "../lib/format";
+import { fmtUnits } from "../lib/format";
 import type { RoleWallet } from "../lib/wallets";
 
-// The strip under the header: who is playing each role, and what they hold.
+// One line under the role switch: whose wallet plays this role, and what it holds.
 
 const STABLE_UNIT = (record.stable?.policyId ?? "") + (record.stable?.name ?? "");
-const ROLE_NAMES: Record<Role, string> = { company: "Seed company", farmer: "Farmer" };
 
-type Balance = { ada: bigint; tusd: bigint } | "error" | undefined;
+type Balance = { ada: bigint; tusd: bigint };
 
-async function balanceOf(address: string): Promise<{ ada: bigint; tusd: bigint }> {
+async function balanceOf(address: string): Promise<Balance> {
   const utxos = await getProvider().fetchAddressUTxOs(address);
   let ada = 0n;
   let tusd = 0n;
@@ -25,11 +24,15 @@ async function balanceOf(address: string): Promise<{ ada: bigint; tusd: bigint }
   return { ada, tusd };
 }
 
-function WalletCard({ role, wallet, refreshKey }: { role: Role; wallet?: RoleWallet; refreshKey: number }) {
-  const [balance, setBalance] = useState<Balance>();
+/** Down to two decimals: 14512345n → "14.51". */
+const brief = (units: bigint) => fmtUnits(units - (units % 10_000n));
+
+type Props = { role: Role; wallet: RoleWallet; refreshKey: number };
+
+export function WalletLine({ role, wallet, refreshKey }: Props) {
+  const [balance, setBalance] = useState<Balance | "error">();
   const [tick, setTick] = useState(0);
   useEffect(() => {
-    if (!wallet) return;
     let live = true;
     setBalance(undefined);
     balanceOf(wallet.address).then(
@@ -41,55 +44,27 @@ function WalletCard({ role, wallet, refreshKey }: { role: Role; wallet?: RoleWal
     };
   }, [wallet, refreshKey, tick]);
 
-  return (
-    <div className={`wallet${wallet ? "" : " wallet--empty"}`}>
-      <p className="wallet__role">{ROLE_NAMES[role]}</p>
-      {wallet ? (
-        <>
-          <p className="wallet__name">
-            {wallet.name} <span className="muted">({wallet.kind === "demo" ? "test wallet" : "browser wallet"})</span>
-          </p>
-          <p className="mono wallet__addr" title={wallet.address}>
-            {shortHash(wallet.address, 12)}
-          </p>
-          <p className="wallet__balance" aria-live="polite">
-            {balance === undefined && <span className="muted">Reading balance…</span>}
-            {balance === "error" && (
-              <>
-                <span>Balance unavailable.</span>{" "}
-                <button type="button" className="link" onClick={() => setTick((t) => t + 1)}>
-                  Retry
-                </button>
-              </>
-            )}
-            {typeof balance === "object" && (
-              <>
-                <span className="mono">{fmtUnits(balance.ada)}</span> tADA · <span className="mono">{fmtUnits(balance.tusd)}</span> tUSD{" "}
-                <button type="button" className="link" onClick={() => setTick((t) => t + 1)} aria-label={`Refresh the ${ROLE_NAMES[role]} balance`}>
-                  Refresh
-                </button>
-              </>
-            )}
-          </p>
-        </>
-      ) : (
-        <p className="muted">No wallet yet</p>
-      )}
-    </div>
-  );
-}
+  const whose = wallet.kind === "demo" ? "Demo wallet made in this browser" : `Your ${wallet.name} wallet`;
+  // The farmer needs only ADA; tUSD shows when it is there, and always for the company that locks it.
+  const amounts =
+    typeof balance === "object" &&
+    [(role === "company" || balance.tusd > 0n) && `${brief(balance.tusd)} tUSD`, `${brief(balance.ada)} tADA`]
+      .filter(Boolean)
+      .join(", ");
 
-export function Wallets({ wallets, refreshKey, onReset }: { wallets: RoleWallets; refreshKey: number; onReset?: () => void }) {
-  if (!wallets.company && !wallets.farmer && !onReset) return null;
   return (
-    <aside className="wallets page" aria-label="Wallets">
-      <WalletCard role="company" wallet={wallets.company} refreshKey={refreshKey} />
-      <WalletCard role="farmer" wallet={wallets.farmer} refreshKey={refreshKey} />
-      {onReset && (
-        <button type="button" className="btn btn--quiet wallets__reset" onClick={onReset}>
-          Reset demo
-        </button>
+    <p className="try-whose" aria-live="polite">
+      <span title={wallet.address}>{whose}:</span>{" "}
+      {balance === undefined && <span className="muted">reading the balance…</span>}
+      {balance === "error" && (
+        <>
+          <span>balance unavailable.</span>{" "}
+          <button type="button" className="link" onClick={() => setTick((t) => t + 1)}>
+            Retry
+          </button>
+        </>
       )}
-    </aside>
+      {amounts && <b>{amounts}</b>}
+    </p>
   );
 }
