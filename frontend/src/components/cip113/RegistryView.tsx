@@ -1,6 +1,6 @@
 import type { UTxO } from "@meshsdk/core";
 import { decodeRegistryNode, type FurrowContract } from "devex-hackathon-off-chain";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { getContract, getProvider } from "../../lib/chain";
 import { cardanoscan, fetchCoverNode, READ_ONLY_WALLET } from "../../lib/cip113Proof";
@@ -27,6 +27,7 @@ function Logic({ cred, furrowHash }: { cred: Node["transferLogic"]; furrowHash: 
 
 export function RegistryView() {
   const [loaded, setLoaded] = useState<Loaded | string>();
+  const titleId = useId();
 
   useEffect(() => {
     let live = true;
@@ -41,8 +42,10 @@ export function RegistryView() {
   }, []);
 
   return (
-    <section className="registry" aria-labelledby="registry-title">
-      <h3 id="registry-title">How the chain decides who can move a cover</h3>
+    <section className="registry" aria-labelledby={titleId}>
+      <h4 id={titleId} className="registry__title">
+        How the chain decides who can move a cover
+      </h4>
       <ol className="flow" aria-label="Path of a cover transfer">
         <li className="flow__box">
           <span className="flow__n mono">1</span>Farmer's CIP-113 wallet
@@ -70,7 +73,7 @@ export function RegistryView() {
           <dd>
             <span className="mono">{shortHash(loaded.node.key, 8)}</span>{" "}
             <span className="small muted">
-              the cover policy{loaded.node.key === loaded.contract.covers.coverPolicy ? "" : " (does not match this app!)"}
+              the cover policy{loaded.node.key === loaded.contract.covers.coverPolicy ? "" : " (does not match this app)"}
             </span>
           </dd>
           <dt>Minting logic</dt>

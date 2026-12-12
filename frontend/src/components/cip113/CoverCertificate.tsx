@@ -6,27 +6,16 @@ import { getContract } from "../../lib/chain";
 import { cardanoscan, fmtDateTime } from "../../lib/cip113Proof";
 import { shortHash } from "../../lib/format";
 import type { RoleWallet } from "../../lib/wallets";
-import { TryTransfer } from "./TryTransfer";
 import "./cip113.css";
 
-// One cover as a certificate: the CIP-113 token, the wallet it lives in and
-// why, its on-chain datum, and its rules. Read fresh from the chain.
+// One cover's CIP-113 facts: the token, the wallet it lives in and why, its
+// on-chain datum, and its rules. Read fresh from the chain.
 
-interface CoverCertificateProps {
-  farmer: RoleWallet;
-  batchName: string;
-  index: number;
-  /** Show the "Try to move this cover" button (default on). */
-  tryTransfer?: boolean;
-}
+export type LoadedCover = { contract: FurrowContract; utxo: UTxO; datum: CoverDatum };
 
-type Loaded = { contract: FurrowContract; utxo: UTxO; datum: CoverDatum };
-
-const RULES = ["Can't be moved", "Can't be sold", "Burned when paid or expired"];
-
-export function CoverCertificate({ farmer, batchName, index, tryTransfer = true }: CoverCertificateProps) {
-  const [loaded, setLoaded] = useState<Loaded | string>();
-
+/** The cover's UTxO in the farmer's CIP-113 wallet: undefined while reading, a sentence if it failed. */
+export function useCover(farmer: RoleWallet, batchName: string, index: number): LoadedCover | string | undefined {
+  const [loaded, setLoaded] = useState<LoadedCover | string>();
   useEffect(() => {
     let live = true;
     setLoaded(undefined);
@@ -39,11 +28,18 @@ export function CoverCertificate({ farmer, batchName, index, tryTransfer = true 
       live = false;
     };
   }, [farmer, batchName, index]);
+  return loaded;
+}
 
-  if (loaded === undefined) return <p className="muted small">Reading the cover certificate from the chain…</p>;
-  if (typeof loaded === "string") return <p className="status status--error">{loaded}</p>;
+const RULES = ["Can't be moved", "Can't be sold", "Burned when paid or expired"];
 
-  const { contract, utxo, datum } = loaded;
+type Props = { farmer: RoleWallet; cover: LoadedCover | string | undefined };
+
+export function CoverCertificate({ farmer, cover }: Props) {
+  if (cover === undefined) return <p className="muted small">Reading the cover from the chain…</p>;
+  if (typeof cover === "string") return <p className="status status--error">{cover}</p>;
+
+  const { contract, utxo, datum } = cover;
   const policy = contract.covers.coverPolicy;
   const unit = utxo.output.amount.find((a) => a.unit.startsWith(policy))?.unit ?? policy;
   const name = unit.slice(policy.length);
@@ -51,26 +47,14 @@ export function CoverCertificate({ farmer, batchName, index, tryTransfer = true 
   const plb = contract.covers.core.plbHash;
 
   return (
-    <article className="cert" aria-labelledby={`cert-${name}`}>
-      <header className="cert__head">
-        <p className="cert__kicker mono">CIP-113 programmable token</p>
-        <h3 id={`cert-${name}`} className="cert__title">
-          Cover certificate, bag {datum.index + 1}
-        </h3>
-        <span className="cert__seal" aria-hidden="true">
-          CIP
-          <br />
-          113
-        </span>
-      </header>
-
+    <section className="cert" aria-label={`CIP-113 token, bag ${datum.index + 1}`}>
       <dl className="cert__facts">
         <dt>Token</dt>
         <dd>
           <a href={cardanoscan.token(policy, name)} target="_blank" rel="noreferrer" className="mono">
             {shortHash(policy, 6)}.{shortHash(name, 6)}
           </a>
-          <span className="small muted"> policy . asset name, on Cardanoscan</span>
+          <span className="small muted"> policy and asset name, on Cardanoscan</span>
         </dd>
 
         <dt>Lives in</dt>
@@ -81,8 +65,8 @@ export function CoverCertificate({ farmer, batchName, index, tryTransfer = true 
           <p className="cert__why">
             Your CIP-113 wallet: the shared <b>programmable logic base</b> script{" "}
             <span className="mono small">({shortHash(plb, 4)})</span>, staked to <b>your key</b>{" "}
-            <span className="mono small">({shortHash(farmer.keyHash, 4)})</span>.{" "}
-            <em>Your key controls it, the contract decides how it moves.</em>
+            <span className="mono small">({shortHash(farmer.keyHash, 4)})</span>. Your key controls it; the contract decides how
+            it moves.
           </p>
         </dd>
 
@@ -99,17 +83,18 @@ export function CoverCertificate({ farmer, batchName, index, tryTransfer = true 
             <dd>{fmtDateTime(datum.claimUntil)}</dd>
           </dl>
         </dd>
+
+        <dt>Rules</dt>
+        <dd>
+          <ul className="cert__rules" aria-label="Rules the chain enforces">
+            {RULES.map((r) => (
+              <li key={r} className="cert__rule">
+                {r}
+              </li>
+            ))}
+          </ul>
+        </dd>
       </dl>
-
-      <ul className="cert__rules" aria-label="Rules the chain enforces">
-        {RULES.map((r) => (
-          <li key={r} className="cert__rule">
-            {r}
-          </li>
-        ))}
-      </ul>
-
-      {tryTransfer && <TryTransfer farmer={farmer} contract={contract} cover={utxo} />}
-    </article>
+    </section>
   );
 }
