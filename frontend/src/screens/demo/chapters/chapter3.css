@@ -1,0 +1,179 @@
+/* Chapter 3, try to take it. Positions in em of the 61em x 43em stage. */
+
+.cx-c3 {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+}
+
+/* A stale beat lands at once. */
+.cx-c3--now,
+.cx-c3--now * {
+  transition: none !important;
+}
+
+.cx-c3-who {
+  position: absolute;
+  top: 23.5em;
+  width: 16em;
+  text-align: center;
+  font-weight: 700;
+}
+
+.cx-c3-who b {
+  display: block;
+  font-size: 1.3em;
+}
+
+.cx-c3-who small {
+  display: block;
+  font-size: 1.05em;
+  font-weight: 500;
+  color: var(--soft);
+}
+
+/* ---------- the CIP-113 transfer path ---------- */
+
+.cx-c3-track {
+  position: absolute;
+  left: 17.5em;
+  top: 13.5em;
+  width: 26em;
+  height: 0;
+  border-top: 0.14em dashed var(--soft);
+}
+
+.cx-c3-node {
+  position: absolute;
+  top: -0.72em;
+  width: 1.3em;
+  height: 1.3em;
+  margin-left: -0.65em;
+  border-radius: 50%;
+  background: var(--page);
+  border: 0.2em solid var(--ink);
+  transition:
+    background-color 0.3s,
+    border-color 0.3s;
+}
+
+.cx-c3-node b {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  bottom: calc(100% + 2em);
+  white-space: nowrap;
+  font-size: 1.05em;
+  font-weight: 600;
+}
+
+.cx-c3-node.is-down b {
+  bottom: auto;
+  top: calc(100% + 2em);
+}
+
+.cx-c3-node.is-on {
+  background: var(--ink);
+}
+
+.cx-c3-node--gate {
+  top: -0.95em;
+  width: 1.75em;
+  height: 1.75em;
+  margin-left: -0.87em;
+}
+
+/* The script being asked: a halo that breathes. */
+.cx-c3-node::after {
+  content: "";
+  position: absolute;
+  inset: -0.2em;
+  z-index: -1;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+  opacity: 0;
+}
+
+.cx-c3-node.is-ask::after {
+  animation: cx-c3-ask 1s ease-in-out infinite;
+}
+
+@keyframes cx-c3-ask {
+  50% {
+    opacity: 1;
+    scale: 1.8;
+  }
+}
+
+.cx-c3-node.is-no {
+  background: var(--no);
+  border-color: var(--no);
+}
+
+/* The dashed copy of the cover that tries the path. */
+.cx-c3-packet {
+  position: absolute;
+  left: -1.5em;
+  top: -2.2em;
+  width: 3em;
+  height: 4.2em;
+  opacity: 0;
+  transition:
+    translate 0.9s var(--ease),
+    opacity 0.3s;
+}
+
+.cx-c3-packet svg {
+  width: 100%;
+  height: 100%;
+  fill: var(--tag);
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  stroke-dasharray: 4 3;
+  overflow: visible;
+}
+
+.cx-c3-packet.is-shake svg {
+  animation: cx-c3-shake 0.45s;
+}
+
+@keyframes cx-c3-shake {
+  25% {
+    translate: -0.5em 0;
+  }
+  50% {
+    translate: 0.3em 0;
+  }
+  75% {
+    translate: -0.2em 0;
+  }
+}
+
+/* ---------- the run's answer ---------- */
+
+.cx-c3-box {
+  position: absolute;
+  width: 32em;
+  padding: 0.8em 1em;
+  background: var(--paper);
+  border-left: 0.3em solid var(--no);
+  font-size: 1.15em;
+}
+
+.cx-c3-box b {
+  color: var(--no);
+}
+
+.cx-c3-box code {
+  display: block;
+  font: 500 0.9em var(--font-mono);
+  color: var(--soft);
+}
+
+.cx-c3-box.is-quiet {
+  border-left-color: var(--line);
+}
+
+.cx-c3-box.is-quiet b {
+  color: var(--soft);
+}

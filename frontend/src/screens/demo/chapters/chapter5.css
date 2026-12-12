@@ -1,0 +1,171 @@
+/* Chapter 5, the season ends. Positions in em of the 61em x 43em stage. */
+
+.cx-c5 {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+}
+
+/* A stale beat lands at once. */
+.cx-c5--now,
+.cx-c5--now * {
+  transition: none !important;
+}
+
+/* ---------- a panel: dim, lit, then done ---------- */
+
+.cx-c5-pn {
+  position: absolute;
+  width: 20.3em;
+  height: 20.6em;
+  background: var(--paper);
+  border-radius: 0.9em;
+  padding: 1em 1.1em;
+  opacity: 0.4;
+  filter: grayscale(0.85);
+  transition: opacity 0.4s;
+}
+
+/* The lit panel's shadow fades in on its own layer. */
+.cx-c5-pn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: 0 1.4em 2.6em -1.4em rgba(10, 30, 18, 0.55);
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.cx-c5-pn.is-active,
+.cx-c5-pn.is-done {
+  opacity: 1;
+  filter: none;
+}
+
+.cx-c5-pn.is-active::after {
+  opacity: 1;
+}
+
+.cx-c5-pn h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  font-size: 1.25em;
+  font-weight: 700;
+}
+
+.cx-c5-pn h4 .cx-ic {
+  stroke: var(--band);
+}
+
+/* The panel's result: a tick, a line, and a quiet line under it. */
+.cx-c5-res {
+  position: absolute;
+  left: 1.1em;
+  right: 1.1em;
+  bottom: 1em;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4em;
+  font-size: 1.15em;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ok);
+  opacity: 0;
+  translate: 0 0.4em;
+  transition:
+    opacity 0.35s,
+    translate 0.35s var(--ease);
+}
+
+.cx-c5-res .cx-ic {
+  width: 1.3em;
+  height: 1.3em;
+  stroke-width: 2.6;
+}
+
+.cx-c5-res small {
+  display: block;
+  font-size: 0.72em;
+  font-weight: 500;
+  color: var(--soft);
+}
+
+.cx-c5-res small:empty {
+  display: none;
+}
+
+.cx-c5-res.is-on {
+  opacity: 1;
+  translate: 0 0;
+}
+
+/* A step that did not run here: no tick, no colour. */
+.cx-c5-res.is-quiet {
+  color: var(--soft);
+}
+
+.cx-c5-res.is-quiet .cx-ic {
+  visibility: hidden;
+  width: 0;
+}
+
+/* ---------- 1: rain cover ---------- */
+
+.cx-c5-pn .cx-rain {
+  padding: 2em 0 0;
+  gap: 0.9em;
+}
+
+.cx-c5-pn .cx-src {
+  margin-top: 0.7em;
+}
+
+/* ---------- 2: vesting ---------- */
+
+.cx-c5-ring {
+  display: flex;
+  align-items: center;
+  gap: 1.2em;
+  margin-top: 1.6em;
+}
+
+.cx-c5-ring .cx-ring {
+  width: 8em;
+  height: 8em;
+}
+
+.cx-c5-ring .cx-ring circle {
+  stroke-width: 4;
+}
+
+.cx-c5-ring b {
+  display: block;
+  font: 600 2.2em var(--font-mono);
+  line-height: 1;
+}
+
+.cx-c5-ring span {
+  font-size: 1.05em;
+  color: var(--soft);
+}
+
+/* ---------- 3: bag 2's cover ---------- */
+
+/* The outline lies where the tag hung. At this small size its words are
+   set larger than the tag's own scale, so they can be read. */
+.cx-c5-exp {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.cx-c5-exp b {
+  font-size: 3.6em;
+}
+
+.cx-c5-exp span {
+  font-size: 2.3em;
+}
