@@ -1,109 +1,83 @@
-/* Evidence: the committee's ballot slips, the satellite plates and the
-   seed-lot sheet. Same paper, ink and soil; leaf green marks a field that
-   greened, soil brown one that stayed bare. */
+/* Evidence: the committee's votes, the satellite plates and the seed-lot
+   sheet. Pastel paper and forest ink; green is a signature or a field that
+   greened, red a reject or a field that stayed bare. */
 
 /* ---------- committee */
 .committee {
+  container-type: inline-size;
   margin-top: var(--space-4);
 }
-.committee__grid {
-  display: grid;
-  gap: var(--space-4);
+.committee__view {
+  margin-bottom: var(--space-6);
 }
-.committee__grid--with-view {
-  grid-template-columns: minmax(16rem, 1fr) auto;
-  align-items: start;
+.committee__view-label {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--soft);
 }
 .committee__members {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: var(--space-3);
-}
-.committee__grid:not(.committee__grid--with-view) .committee__members {
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
 }
 .member {
-  position: relative;
-  background: var(--paper-raised);
-  border: 1.5px solid var(--ink);
-  border-top-width: 5px;
-  padding: var(--space-3) var(--space-4) var(--space-2);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-1) var(--space-4);
+  align-items: baseline;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
 }
-.member--reject {
-  border-top-color: var(--error-ink);
-}
-.member--abstain {
-  border-style: dashed;
-  border-top-style: solid;
-  border-color: var(--ink-soft);
-  border-top-color: var(--rule);
-  background: transparent;
-}
-.member__head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-2);
-}
-.member__n {
-  display: inline-grid;
-  place-items: center;
-  width: 1.6rem;
-  height: 1.6rem;
-  border-radius: 50%;
-  border: 1.5px solid currentColor;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  color: var(--soil);
-  flex: none;
+.member:last-child {
+  border-bottom: 1px solid var(--line);
 }
 .member__name {
-  font-size: 1.05rem;
-  margin-right: auto;
-}
-.member__vote {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  border: 2px solid currentColor;
-  border-radius: 2px;
-  padding: 0 0.45rem;
-  transform: rotate(-3deg);
-  color: var(--ink);
-  background: var(--ok-wash);
-}
-.member--reject .member__vote {
-  color: var(--error-ink);
-  background: var(--error-wash);
-}
-.member--abstain .member__vote {
-  color: var(--ink-soft);
-  background: transparent;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  font-stretch: 88%;
 }
 .member__reasons {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  list-style: none;
   margin: 0;
-  padding-left: 1.1rem;
-  font-size: var(--text-sm);
+  padding: 0;
+  color: var(--soft);
+  line-height: 1.4;
+}
+.member__vote {
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  justify-items: end;
+  font: 500 0.95rem var(--font-mono);
+  color: var(--soft);
+  white-space: nowrap;
+}
+.member--signed .member__vote {
+  color: var(--ok);
+}
+.member--reject .member__vote {
+  color: var(--no);
 }
 .member__sig {
-  margin: var(--space-2) 0 0;
-  padding-top: var(--space-2);
-  border-top: 1px dashed var(--rule);
-  font-size: 0.72rem;
-  color: var(--ink-soft);
-}
-.member--approve .member__sig {
-  color: var(--ink);
-}
-.committee__view-label {
-  margin: 0 0 var(--space-2);
-  font-family: var(--font-mono);
   font-size: 0.75rem;
-  color: var(--soil);
+  color: var(--soft);
 }
+@container (min-width: 30rem) {
+  .member {
+    grid-template-columns: 10.5em 1fr auto;
+  }
+  .member__reasons {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .member__vote {
+    grid-column: 3;
+  }
+}
+
 .quorum {
   display: flex;
   flex-wrap: wrap;
@@ -111,14 +85,14 @@
   gap: var(--space-3);
   margin: var(--space-4) 0 0;
   padding: var(--space-2) var(--space-4);
-  border-left: 4px solid var(--ink);
-  background: var(--ok-wash);
+  border-left: 4px solid var(--ok);
+  background: color-mix(in srgb, var(--ok) 10%, var(--paper));
   font-weight: 600;
   font-size: var(--text-lg);
 }
 .quorum--short {
-  border-left-color: var(--soil);
-  background: var(--paper-deep);
+  border-left-color: var(--soft);
+  background: var(--paper-sunk);
 }
 .quorum__pips {
   display: inline-flex;
@@ -128,10 +102,11 @@
   width: 0.85rem;
   height: 0.85rem;
   border-radius: 50%;
-  border: 2px solid var(--ink);
+  border: 2px dashed var(--soft);
 }
 .pip--on {
-  background: var(--ink);
+  border: 3px solid var(--ok);
+  background: var(--page);
 }
 
 /* ---------- satellite plates */
@@ -150,8 +125,8 @@
 }
 .sat__where {
   margin: 0;
-  font-size: 0.75rem;
-  color: var(--ink-soft);
+  font-size: 0.8rem;
+  color: var(--soft);
 }
 .sat__toggle {
   display: inline-flex;
@@ -163,22 +138,22 @@
   font: inherit;
   font-size: var(--text-sm);
   font-weight: 600;
-  padding: 0.2rem 0.7rem;
+  padding: 0.25rem 0.75rem;
   border: none;
   background: transparent;
   color: var(--ink);
   cursor: pointer;
-  transition: background var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
 }
 .sat__toggle button + button {
   border-left: 1.5px solid var(--ink);
 }
 .sat__toggle button:hover {
-  background: var(--paper-deep);
+  background: var(--paper);
 }
 .sat__toggle button[aria-pressed="true"] {
   background: var(--ink);
-  color: var(--paper-raised);
+  color: var(--page);
 }
 .sat__toggle button:focus-visible {
   outline-offset: -4px;
@@ -197,14 +172,13 @@
   font-weight: 600;
   font-size: var(--text-sm);
 }
-/* A mounted print: paper mat, ink rule, hatched where there is no data. */
+/* Dark ground under the pixels: where the NDVI layer has cloud, it shows through. */
 .sat__frame {
   position: relative;
   width: 100%;
   aspect-ratio: 1;
-  border: 2px solid var(--ink);
-  box-shadow: 0 0 0 4px var(--paper-raised), 0 0 0 5.5px var(--rule);
-  background: repeating-linear-gradient(-45deg, var(--paper-deep) 0 6px, var(--paper) 6px 12px);
+  border-radius: var(--radius);
+  background: var(--ink);
   overflow: hidden;
 }
 .sat__layer {
@@ -222,24 +196,25 @@
   opacity: 1;
 }
 .sat__frame[data-state="loading"] .sat__empty {
-  animation: chip-pulse 1.4s var(--ease) infinite;
+  animation: sat-wait 1.4s var(--ease) infinite;
 }
 .sat__empty {
   position: absolute;
   inset: auto var(--space-2) var(--space-2);
   padding: var(--space-1) var(--space-2);
-  background: var(--paper-raised);
+  border-radius: var(--radius);
+  background: var(--paper);
   font-size: var(--text-sm);
-  color: var(--ink-soft);
+  color: var(--soft);
 }
-/* The field pin: a paper ring with an ink outline and a centre dot. */
+/* The field pin: a white ring with a thin ink edge, so it reads on soil and on leaves. */
 .sat__pin {
   position: absolute;
   width: 1.5rem;
   height: 1.5rem;
   border-radius: 50%;
-  border: 2px solid var(--paper-raised);
-  box-shadow: 0 0 0 1.5px var(--ink), inset 0 0 0 1.5px var(--ink);
+  border: 2px solid var(--band-ink);
+  box-shadow: 0 0 0 1px var(--ink), inset 0 0 0 1px var(--ink);
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
@@ -251,7 +226,7 @@
   height: 4px;
   margin: -2px 0 0 -2px;
   border-radius: 50%;
-  background: var(--paper-raised);
+  background: var(--band-ink);
   box-shadow: 0 0 0 1px var(--ink);
 }
 /* A map scale: its length in metres over a bar of two black and white halves. */
@@ -263,7 +238,7 @@
   font-family: var(--font-mono);
   font-size: 0.65rem;
   line-height: 1;
-  color: var(--paper-raised);
+  color: var(--band-ink);
   text-shadow: 0 0 2px var(--ink), 0 0 2px var(--ink);
   white-space: nowrap;
 }
@@ -272,19 +247,19 @@
   position: absolute;
   inset: auto 0 0;
   height: 5px;
-  background: linear-gradient(90deg, var(--ink) 50%, var(--paper-raised) 50%);
+  background: linear-gradient(90deg, var(--ink) 50%, var(--band-ink) 50%);
   outline: 1px solid var(--ink);
 }
 .sat__meta {
   margin: var(--space-2) 0 0;
   min-height: 3em;
-  font-size: 0.72rem;
-  color: var(--ink-soft);
+  font-size: 0.75rem;
+  color: var(--soft);
 }
 .sat__caption {
   margin-top: var(--space-2);
-  font-size: 0.75rem;
-  color: var(--ink-soft);
+  font-size: var(--text-sm);
+  color: var(--soft);
 }
 .sat__legend {
   display: flex;
@@ -296,222 +271,35 @@
 .sat__legend[data-on] {
   visibility: visible;
 }
+/* The same stops as ndviColour in lib/imagery.ts. */
 .sat__ramp {
+  flex: none;
   width: 6rem;
   height: 0.6rem;
-  border: 1px solid var(--ink);
+  border-radius: 2px;
   background: linear-gradient(90deg, #4a321c, #8c6a43, #c9b56a, #7aa04a, #1f5d2b);
 }
 .sat__credit {
   font-style: italic;
 }
 
-/* ---------- seed lots */
-.lots__head {
-  max-width: 46rem;
-  margin-bottom: var(--space-8);
-}
-.lots__head h1 {
-  font-size: var(--text-hero);
-  line-height: 1.05;
-  margin-bottom: var(--space-4);
-}
-.lots__how {
-  font-size: var(--text-sm);
-  border-left: 4px solid var(--soil);
-  padding-left: var(--space-4);
-}
-.lots__list {
-  display: grid;
-  gap: var(--space-8);
-}
-.lot {
-  background: var(--paper-raised);
-  border: 2px solid var(--ink);
-  box-shadow: 6px 6px 0 var(--paper-deep);
-  padding: var(--space-6);
-}
-.lot__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-2) var(--space-6);
-  border-bottom: 1px solid var(--ink);
-  padding-bottom: var(--space-3);
-  margin-bottom: var(--space-4);
-}
-.lot__score {
-  margin: 0;
-  line-height: 0.85;
-  color: var(--ink);
-}
-.lot--flagged .lot__score {
-  color: var(--soil);
-}
-.lot__num {
-  font-size: clamp(3.5rem, 2.6rem + 3vw, 5.5rem);
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
-}
-.lot__of {
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  color: var(--ink-soft);
-  margin-left: 0.2rem;
-}
-.lot__title {
-  flex: 1 1 14rem;
-}
-.lot__kicker {
-  margin: 0;
-  font-size: 0.72rem;
-  color: var(--soil);
-}
-.lot__name {
-  font-size: var(--text-lg);
-  margin: 0 0 var(--space-1);
-  word-break: break-all;
-}
-.lot__stamps {
-  margin: 0;
-}
-.lot__stamps .stamp:first-child {
-  margin-left: 0;
-}
-.lot__status--flagged {
-  color: var(--soil-dark);
-  background: var(--paper-deep);
-}
-.lot__status--healthy {
-  color: var(--leaf);
-}
-.lot__status--too_early,
-.lot__status--not_enough_fields,
-.lot__status--unclear {
-  color: var(--ink-soft);
-}
-.lot__demo {
-  color: var(--ink-soft);
-  border-style: dashed;
-  transform: rotate(2deg);
-}
-.lot__sentence {
-  font-size: var(--text-lg);
-  max-width: 40rem;
-}
-.lot__facts {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: var(--space-1) var(--space-4);
-  font-size: var(--text-sm);
-  margin: 0 0 var(--space-4);
-}
-.lot__facts dt {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  color: var(--soil);
-  padding-top: 0.15rem;
-}
-.lot__facts dd {
-  margin: 0;
-}
-.lot__field {
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
-  border-top: 1px dashed var(--rule);
-}
-.lot__field-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-3);
-}
-.lot__field-head .link {
-  margin-left: auto;
-}
-
-/* ---------- green-up strip chart */
-.lotchart {
-  margin: 0 0 var(--space-2);
-  overflow-x: auto;
-}
-.lotchart__svg {
-  display: block;
-  width: 100%;
-  min-width: 30rem;
-  max-width: 44rem;
-  height: auto;
-  aspect-ratio: 640 / 156;
-  overflow: visible;
-}
-.lotchart__green {
-  fill: var(--ok-wash);
-}
-.lotchart__rise {
-  stroke: var(--leaf);
-  stroke-width: 1.5;
-  stroke-dasharray: 4 4;
-}
-.lotchart__axis {
-  stroke: var(--ink);
-  stroke-width: 1.5;
-}
-.lotchart__note,
-.lotchart__tick {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  fill: var(--ink-soft);
-}
-.lotchart__note {
-  fill: var(--leaf);
-}
-.lotchart__row {
-  font-size: 14px;
-  font-weight: 600;
-  fill: var(--ink);
-}
-.dot {
-  cursor: pointer;
-  outline: none;
-}
-.dot circle {
-  stroke: var(--paper-raised);
-  stroke-width: 2;
-  transition: transform var(--duration-fast) var(--ease);
-}
-.dot:hover circle,
-.dot--picked circle {
-  transform: scale(1.3);
-}
-.dot--greened circle {
-  fill: var(--leaf);
-}
-.dot--bare circle {
-  fill: var(--soil);
-}
-.dot--unknown circle {
-  fill: var(--paper);
-  stroke: var(--ink-soft);
-}
-.dot:hover circle {
-  stroke: var(--ink);
-}
-.dot:focus-visible circle,
-.dot--picked circle {
-  stroke: var(--ink);
-  stroke-width: 3;
+@keyframes sat-wait {
+  50% {
+    opacity: 0.45;
+  }
 }
 
 /* ---------- small screens */
 @media (max-width: 48rem) {
-  .committee__grid--with-view {
-    grid-template-columns: 1fr;
-  }
   .sat {
     --sat-side: min(13rem, calc(50% - var(--space-2)));
   }
-  .lot {
-    padding: var(--space-4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sat__ndvi,
+  .sat__frame[data-state="loading"] .sat__empty {
+    transition: none;
+    animation: none;
   }
 }
