@@ -1,0 +1,431 @@
+/* The demo screen: the replay or live bar, one step's sentence on the left,
+   its stage on the right, and the rail of ticks and money below. */
+
+.demo {
+  display: grid;
+  gap: var(--space-8);
+}
+
+/* ---------- the bar: replay or live, the clock, the controls ---------- */
+
+.demo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.demo-bar h1 {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  font-stretch: 80%;
+  line-height: 1.1;
+  letter-spacing: 0;
+}
+
+.demo-bar__time {
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.demo-bar__acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  margin-left: auto;
+}
+
+.demo-bar__note {
+  flex-basis: 100%;
+  color: var(--soft);
+}
+
+.demo-bar .status {
+  flex-basis: 100%;
+}
+
+/* No run yet, or before the live run starts: the bar is the whole message. */
+.demo-bar--empty,
+.demo-bar--start {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+  padding-block: var(--space-8);
+}
+
+.demo-bar--empty h1,
+.demo-bar--start h1 {
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  font-stretch: 66%;
+  line-height: 0.94;
+  letter-spacing: -0.012em;
+}
+
+.demo-bar--start .demo-bar__acts {
+  margin-left: 0;
+}
+
+/* ---------- one step: sentence, stage, rail ---------- */
+
+.demo-view {
+  display: grid;
+  grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+  grid-template-areas:
+    "copy stage"
+    "rail rail";
+  gap: var(--space-12) var(--space-12);
+}
+
+.demo-copy {
+  grid-area: copy;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--space-4);
+}
+
+.demo-copy__in {
+  display: grid;
+  gap: var(--space-4);
+  animation: demo-in 420ms var(--ease) both;
+}
+
+.demo-copy__n {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--soft);
+}
+
+.demo-copy__title {
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  font-stretch: 66%;
+  line-height: 0.94;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+
+.demo-copy__state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.demo-copy__opens {
+  color: var(--soft);
+}
+
+.demo-copy__tx {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  font-weight: 600;
+  color: var(--ok);
+}
+
+.demo-copy__tx .mono {
+  font-weight: 500;
+}
+
+.demo-stage {
+  grid-area: stage;
+  min-width: 0;
+  min-height: 30rem;
+  animation: demo-fade 520ms var(--ease) both;
+}
+
+/* ---------- the default stage: the tag as it stands, and the step's details ---------- */
+
+.demo-scene {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-8) var(--space-12);
+}
+
+.demo-scene--wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.demo-scene__tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-6);
+  padding-top: var(--space-2);
+}
+
+.demo-scene__more {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.demo-scene__more:empty {
+  display: none;
+}
+
+.demo-detail {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.demo-detail li {
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+  line-height: 1.4;
+}
+
+.demo-detail li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.demo-sheet {
+  --tag-fs: 11.5px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+/* ---------- the rail: ticks and money ---------- */
+
+.demo-rail {
+  grid-area: rail;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
+  align-items: start;
+  gap: var(--space-6) var(--space-12);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--line);
+}
+
+.demo-ticks {
+  display: grid;
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+  gap: 0.375rem;
+}
+
+.demo-tick {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 1.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  position: relative;
+}
+
+.demo-tick__bar {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 0.5rem;
+  border-radius: 99px;
+  background: var(--line);
+  overflow: hidden;
+  transition: background-color var(--fast) var(--ease);
+}
+
+.demo-tick__fill {
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  transform-origin: left;
+  transform: scaleX(var(--p, 0));
+  transition: transform 220ms linear;
+}
+
+.demo-tick:hover .demo-tick__bar {
+  background: color-mix(in srgb, var(--soft) 45%, var(--line));
+}
+
+.demo-tick--skipped .demo-tick__fill {
+  background: var(--soft);
+  opacity: 0.45;
+}
+
+.demo-tick--failed .demo-tick__fill {
+  background: var(--no);
+}
+
+.demo-tick--here .demo-tick__fill {
+  background: var(--band);
+}
+
+/* The step on screen: a short mark under its tick. */
+.demo-tick--here::after {
+  content: "";
+  position: absolute;
+  left: 25%;
+  right: 25%;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+
+/* A live step still working fills again and again, by itself. */
+.demo-tick--here.demo-tick--running .demo-tick__fill,
+.demo-tick--here.demo-tick--waiting .demo-tick__fill {
+  transform: scaleX(1);
+  animation: demo-working 2.4s linear infinite;
+}
+
+.demo-ticks__parts {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--soft);
+}
+
+.demo-money__bar {
+  display: flex;
+  gap: 3px;
+  height: 0.9rem;
+  border-radius: 3px;
+  background: var(--paper-sunk);
+  overflow: hidden;
+}
+
+.demo-money__bar i {
+  flex: 0 1 0;
+  min-width: 0;
+}
+
+.demo-m-locked {
+  background: var(--ink);
+}
+
+.demo-m-vest {
+  background: repeating-linear-gradient(-45deg, var(--money) 0 0.35rem, transparent 0.35rem 0.7rem);
+  box-shadow: inset 0 0 0 1.5px var(--money);
+}
+
+.demo-m-paid {
+  background: var(--money);
+}
+
+.demo-m-back {
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+
+.demo-money__key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-3);
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+  color: var(--soft);
+}
+
+.demo-money__key li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.demo-money__key b {
+  font: 600 1.05em var(--font-mono);
+  color: var(--ink);
+}
+
+.demo-swatch {
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 2px;
+  align-self: center;
+}
+
+/* ---------- motion ---------- */
+
+@keyframes demo-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+
+@keyframes demo-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes demo-working {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-copy__in,
+  .demo-stage,
+  .demo-tick__fill {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---------- narrow screens: one column ---------- */
+
+@media (max-width: 860px) {
+  .demo-view {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "copy"
+      "stage"
+      "rail";
+    gap: var(--space-8);
+  }
+
+  .demo-stage {
+    min-height: 0;
+  }
+
+  .demo-scene {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .demo-rail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .demo-bar__acts {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .demo-ticks {
+    gap: 0.25rem;
+  }
+
+  .demo-ticks__parts {
+    display: none;
+  }
+}
