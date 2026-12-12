@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   DEFAULT_CREDIT,
@@ -159,5 +159,25 @@ describe("fetchImagery", () => {
     const img = await fetchImagery({ lat: 0.34496, lon: 32.71154, plantedAt: 1_788_220_800_000 }, { fetch: fakeFetch, baseUrl: "http://v" });
     expect(url).toBe("http://v/api/imagery?lat=0.34496&lon=32.71154&plantedAt=1788220800000");
     expect(img.after?.date).toBe("2026-09-25");
+  });
+
+  it("asks once per field, and again after a failure", async () => {
+    let calls = 0;
+    let fail = true;
+    vi.stubGlobal("fetch", async () => {
+      calls += 1;
+      if (fail) return new Response("{}", { status: 503 });
+      return new Response(JSON.stringify({ before: scene(), after: scene(), credit: DEFAULT_CREDIT }));
+    });
+    try {
+      const q = { lat: 1.5, lon: 2.5, plantedAt: 1 };
+      await expect(fetchImagery(q)).rejects.toThrow();
+      fail = false;
+      await fetchImagery(q); // the failure was forgotten: asks again
+      await fetchImagery(q); // the answer is kept: no new request
+      expect(calls).toBe(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

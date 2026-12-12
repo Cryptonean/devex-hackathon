@@ -50,7 +50,9 @@ const go = (path: string) => {
   location.hash = path;
 };
 
-const initialRoute = parseRoute(location.hash);
+// Kept as loaded: the address bar may follow the scroll before the first jump reads it.
+const initialHash = location.hash;
+const initialRoute = parseRoute(initialHash);
 
 export function App() {
   const [session, setSession] = useState<Session>(() => loadSession(localStorage));
@@ -81,7 +83,7 @@ export function App() {
     addEventListener("hashchange", onNav);
     addEventListener("popstate", onNav);
     // A shared link opens on its section once the sheets above it have their size.
-    const first = requestAnimationFrame(() => requestAnimationFrame(() => initialRoute.page !== "home" && apply(location.hash, true)));
+    const first = requestAnimationFrame(() => requestAnimationFrame(() => initialRoute.page !== "home" && apply(initialHash, true)));
     return () => {
       cancelAnimationFrame(first);
       removeEventListener("hashchange", onNav);

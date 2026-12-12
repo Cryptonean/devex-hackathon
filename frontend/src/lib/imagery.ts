@@ -150,7 +150,20 @@ export function imageryTarget(field: { lat: number; lon: number; source?: string
   return { lat: field.lat, lon: field.lon, plantedAt: activatedAt, demo: false };
 }
 
-export async function fetchImagery(q: { lat: number; lon: number; plantedAt: number }, opts: VerifierOptions = {}): Promise<Imagery> {
+// The same field's pictures never change: ask the verifier once per page
+// load (it allows few image requests), and again only after a failure.
+const asked = new Map<string, Promise<Imagery>>();
+
+export function fetchImagery(q: { lat: number; lon: number; plantedAt: number }, opts: VerifierOptions = {}): Promise<Imagery> {
   const query = new URLSearchParams({ lat: String(q.lat), lon: String(q.lon), plantedAt: String(q.plantedAt) });
-  return parseImagery(await askVerifier<unknown>(`/api/imagery?${query}`, {}, opts, IMAGERY_TIMEOUT_MS));
+  const load = async () => parseImagery(await askVerifier<unknown>(`/api/imagery?${query}`, {}, opts, IMAGERY_TIMEOUT_MS));
+  if (opts.fetch || opts.baseUrl) return load(); // a test's own verifier: no cache
+  const key = query.toString();
+  let reply = asked.get(key);
+  if (!reply) {
+    reply = load();
+    asked.set(key, reply);
+    reply.catch(() => asked.delete(key));
+  }
+  return reply;
 }
