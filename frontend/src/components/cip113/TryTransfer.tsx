@@ -8,8 +8,8 @@ import { shortHash } from "../../lib/format";
 import type { RoleWallet } from "../../lib/wallets";
 import "./cip113.css";
 
-// "Try to move this cover": builds a real CIP-113 transfer of the cover with
-// the farmer's wallet and lets Mesh's local evaluator run the scripts. It is
+// "Try to move it": builds a real CIP-113 transfer of the cover with the
+// farmer's wallet and lets Mesh's local evaluator run the scripts. It is
 // never signed or sent. The chain's rules refuse it, and this shows why.
 
 interface TryTransferProps {
@@ -40,17 +40,15 @@ export function TryTransfer({ farmer, contract, cover, toKeyHash = DEMO_BUYER_KE
 
   return (
     <section className="try" aria-label="Try to move this cover">
-      <div className="try__row">
-        <button type="button" className="btn btn--quiet try__btn" onClick={() => void run()} disabled={state.status === "running"}>
-          {state.status === "idle" ? "Try to move this cover" : "Try again"}
-        </button>
-        <p className="small muted try__hint">
-          Builds a real transfer to a buyer's wallet with your key and runs the contract's checks. Nothing is signed or sent.
-        </p>
-      </div>
+      <button type="button" className="link try__btn" onClick={() => void run()} disabled={state.status === "running"}>
+        {state.status === "done" ? "Try to move it again" : "Try to move it"}
+      </button>
+      {state.status === "idle" && (
+        <p className="small muted try__hint">Builds a real transfer to a buyer with your key. Nothing is signed or sent.</p>
+      )}
       {state.status === "running" && (
         <p className="status status--running" role="status">
-          <span className="spinner" aria-hidden="true" /> Running the CIP-113 scripts on this transfer…
+          <span className="spinner" aria-hidden="true" /> Running the CIP-113 scripts on a transfer to a buyer…
         </p>
       )}
       <div aria-live="polite">
@@ -58,26 +56,26 @@ export function TryTransfer({ farmer, contract, cover, toKeyHash = DEMO_BUYER_KE
           <div className="try__verdict">
             <p className="try__headline">
               <span className="stamp try__stamp">Refused</span>
-              {bySeedproof
-                ? "Blocked by the Seedproof contract: covers can't be moved."
-                : "Blocked by the chain's rules: this cover can't be moved."}
+              {bySeedproof ? "The Seedproof contract said no: a cover can't be moved." : "The chain's rules said no: this cover can't be moved."}
             </p>
-            <p className="mono small try__line">{outcome.line}</p>
-            {outcome.script && (
-              <p className="small">
-                Script that said no: <span className="mono">{shortHash(outcome.script, 6)}</span>
-                {bySeedproof && " (Seedproof, the cover's transfer logic in the CIP-113 registry)"}
-              </p>
-            )}
-            <details className="small">
-              <summary>What was tried</summary>
+            <p className="small">The cover stays in your wallet. Nothing was signed or sent.</p>
+            <details className="try__more small">
+              <summary>What was tried, and the script's answer</summary>
+              <p className="mono try__line">{outcome.line}</p>
+              {outcome.script && (
+                <p>
+                  Script that said no: <span className="mono">{shortHash(outcome.script, 6)}</span>
+                  {bySeedproof && " (Seedproof, the cover's transfer logic in the CIP-113 registry)"}
+                </p>
+              )}
               <ol className="try__steps">
                 <li>Spend the cover from your CIP-113 wallet (the programmable logic base), signed by your key.</li>
                 <li>The CIP-113 dispatcher runs as a transfer.</li>
                 <li>The core transfer check finds the cover's entry in the registry.</li>
                 <li>The registry names Seedproof as the transfer logic, so Seedproof runs. It refuses.</li>
                 <li>
-                  Output: the same cover and datum in a buyer's CIP-113 wallet (<span className="mono">{shortHash(toKeyHash, 4)}</span>).
+                  Output: the same cover and datum in a buyer's CIP-113 wallet (<span className="mono">{shortHash(toKeyHash, 4)}</span>
+                  ).
                 </li>
               </ol>
               <pre className="try__detail">{outcome.detail}</pre>
