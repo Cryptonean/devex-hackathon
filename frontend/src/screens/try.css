@@ -1,0 +1,517 @@
+/* Try it yourself: the role switch, the seed company's sheet of tags, the
+   farmer's covers hanging in a row, and the vesting rail. */
+
+/* ---------- the bar: who plays, with which wallet */
+.try-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
+  margin-bottom: var(--space-8);
+}
+
+.try-seg {
+  display: inline-flex;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+.try-seg button {
+  padding: 0.45em 1.1em;
+  border: 0;
+  background: transparent;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease);
+}
+
+.try-seg button:first-child {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.try-seg button:last-child {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.try-seg button:hover {
+  background: var(--paper);
+}
+
+.try-seg button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--page);
+  font-weight: 600;
+}
+
+.try-bar__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-6);
+}
+
+.try-whose {
+  color: var(--soft);
+}
+
+.try-whose b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.try-bar__links {
+  display: inline-flex;
+  gap: var(--space-4);
+}
+
+/* ---------- no wallet yet */
+.try-empty {
+  display: grid;
+  gap: var(--space-8);
+  align-items: start;
+}
+
+.try-empty .lede {
+  margin-top: var(--space-4);
+}
+
+.try-empty__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.try-empty__tag {
+  justify-self: center;
+  margin-top: var(--space-4);
+}
+
+/* ---------- two columns: what you do on the left, what you hold on the right */
+.try-split {
+  display: grid;
+  gap: var(--space-12);
+}
+
+.try-side .lede {
+  margin-top: var(--space-4);
+}
+
+.try-main__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+}
+
+.try-main__title {
+  font-size: var(--text-xl);
+  margin-bottom: var(--space-4);
+}
+
+@media (min-width: 48rem) {
+  .try-empty {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+@media (min-width: 64rem) {
+  .try-split {
+    grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+  }
+}
+
+/* ---------- seed company: the batch form */
+.try-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.try-timing {
+  margin-top: var(--space-4);
+}
+
+.try-timing > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.try-timing .try-fields {
+  margin-top: var(--space-3);
+}
+
+.try-timing .link {
+  margin-top: var(--space-3);
+}
+
+.try-calc {
+  margin-top: var(--space-6);
+  font-size: var(--text-sm);
+  color: var(--soft);
+}
+
+.try-calc__bad {
+  color: var(--no-ink);
+  font-family: var(--font);
+}
+
+/* ---------- seed company: batches and their sheets of tags */
+.try-batches {
+  display: grid;
+  gap: var(--space-12);
+}
+
+.try-batch__head h3 {
+  font-size: var(--text-lg);
+  margin-bottom: var(--space-1);
+}
+
+.try-batch__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-6);
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.try-batch__tags {
+  margin-top: var(--space-4);
+}
+
+.try-batch__tags > summary {
+  cursor: pointer;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.try-batch__close {
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.try-labels__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block: var(--space-4) var(--space-6);
+}
+
+.try-sheet {
+  --tag-fs: 13px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(12 * var(--tag-fs)), 1fr));
+  gap: var(--space-6) var(--space-4);
+  justify-items: center;
+}
+
+.try-sheet--ghost {
+  margin-top: var(--space-4);
+}
+
+.try-labels__acts {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+}
+
+.try-print-only {
+  display: none;
+}
+
+/* ---------- farmer: the code from the bag */
+.try-code {
+  margin-top: var(--space-6);
+}
+
+.try-code textarea {
+  resize: vertical;
+}
+
+.try-code__check {
+  margin-top: var(--space-2);
+  min-height: 1.55em;
+}
+
+.try-bad {
+  color: var(--no-ink);
+}
+
+.try-pin {
+  margin-top: var(--space-4);
+}
+
+/* ---------- farmer: covers hanging in a row */
+.try-paid {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  margin-bottom: var(--space-6);
+  padding: var(--space-4);
+  background: var(--paper);
+  border-left: 4px solid var(--money);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.try-none {
+  margin-top: var(--space-4);
+}
+
+.try-covers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-12) var(--space-8);
+  padding-top: var(--space-2);
+}
+
+.try-cover {
+  flex: 0 1 17rem;
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: var(--space-4) var(--space-8);
+}
+
+/* A cover being claimed on, or with its details open, takes the whole row. */
+.try-cover--wide,
+.try-cover:has(> .try-cover__details[open]) {
+  flex-basis: 100%;
+}
+
+.try-cover__tag {
+  animation: try-hang-in 0.7s var(--spring) both;
+}
+
+.try-cover__now {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.try-cover__state {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  font-stretch: 85%;
+}
+
+.try-cover__acts {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  width: 100%;
+  margin-top: var(--space-1);
+}
+
+.try-cover__acts .try {
+  width: 100%;
+}
+
+.try-cover__expire .action {
+  margin-top: var(--space-2);
+}
+
+.try-cover__details > summary {
+  cursor: pointer;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.try-cover__cip {
+  margin-top: var(--space-3);
+  padding: var(--space-6);
+  background: var(--paper);
+  border-radius: var(--radius-lg);
+}
+
+@media (min-width: 40rem) {
+  .try-cover--wide,
+  .try-cover:has(> .try-cover__details[open]) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .try-cover--wide .try-claim,
+  .try-cover--wide .try-cover__details,
+  .try-cover:has(> .try-cover__details[open]) .try-claim,
+  .try-cover__details[open] {
+    grid-column: 1 / -1;
+  }
+
+  .try-cover--wide .try-cover__now,
+  .try-cover:has(> .try-cover__details[open]) .try-cover__now {
+    padding-top: var(--space-8);
+  }
+}
+
+/* ---------- farmer: reporting failed seed */
+.try-claim {
+  padding: var(--space-6);
+  background: var(--paper);
+  border-radius: var(--radius-lg);
+}
+
+.try-claim__title {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  font-stretch: 85%;
+  margin-bottom: var(--space-1);
+}
+
+.try-claim__cancel {
+  margin-top: var(--space-3);
+}
+
+.try-photo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.try-photo__preview {
+  width: 160px;
+  height: 120px;
+  object-fit: cover;
+  border-radius: var(--radius);
+}
+
+.try-file {
+  position: relative;
+}
+
+.try-file input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.try-file:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.try-verdict {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.try-verdict__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+}
+
+.try-verdict__reasons {
+  padding-left: 1.2rem;
+  font-size: var(--text-sm);
+}
+
+/* ---------- farmer: what vests from earlier claims */
+.try-rail {
+  margin-top: var(--space-12);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--line);
+}
+
+.try-vests {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.try-vest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-8);
+}
+
+.try-vest p {
+  flex: 1 1 24rem;
+  color: var(--soft);
+}
+
+.try-vest b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.try-vest .action {
+  margin-top: 0;
+}
+
+/* A new cover drops onto its string and settles. */
+@keyframes try-hang-in {
+  from {
+    opacity: 0;
+    translate: 0 -2.5rem;
+  }
+}
+
+/* ---------- print: only the sheet of tags being printed */
+@media print {
+  body:has(.print-target) * {
+    visibility: hidden;
+  }
+
+  .print-target,
+  .print-target * {
+    visibility: visible;
+  }
+
+  .print-target {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+  }
+
+  .print-target .try-no-print {
+    display: none !important;
+  }
+
+  .print-target .try-print-only {
+    display: block;
+    margin-top: 0.3em;
+    font-size: 0.85em;
+    overflow-wrap: anywhere;
+  }
+
+  .print-target .try-print-label {
+    font-size: 0.6em;
+  }
+
+  .print-target .minitag {
+    break-inside: avoid;
+    filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .try-cover__tag {
+    animation: none;
+  }
+}
+
+/* Batches from earlier runs in this browser, folded under the newest ones. */
+.try-earlier {
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.try-earlier > summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: var(--space-4);
+}
