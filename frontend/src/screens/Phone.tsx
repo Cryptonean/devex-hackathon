@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { FeaturePhone } from "../components/phone/FeaturePhone";
 import { SeedBagCard } from "../components/phone/SeedBagCard";
+import { Hanging, Tag } from "../components/tag/Tag";
 import { currentLocation, DEMO_FIELD } from "../lib/location";
-import { BOT_LINK, DIAL, dialUssd, newDemoPhone, newSessionId } from "../lib/phone";
+import { BOT_LINK, type DemoBag, DIAL, dialUssd, fetchDemoBag, newDemoPhone, newSessionId } from "../lib/phone";
 
 // The phone simulator: a farmer with a basic phone and no wallet. Each Send
 // is one USSD request to the verifier, carrying the session's inputs so far
@@ -14,6 +15,8 @@ const NUMBER_KEY = "seedproof.phone.number";
 const IDLE = "Seedproof demo phone.\n\nNo smartphone, no wallet: just this phone.";
 
 type Session = { id: string; inputs: string[] };
+
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 function savedNumber(): string {
   const saved = localStorage.getItem(NUMBER_KEY);
@@ -30,7 +33,13 @@ export function Phone() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [fieldNote, setFieldNote] = useState<string>();
-  const [bagKey, setBagKey] = useState(0);
+  const [bag, setBag] = useState<DemoBag | string>();
+
+  const loadBag = useCallback(() => {
+    setBag(undefined);
+    fetchDemoBag().then(setBag, (e: unknown) => setBag(errorText(e)));
+  }, []);
+  useEffect(loadBag, [loadBag]);
 
   /** Send one request for `inputs` and show the reply; a CON reply keeps the session open. */
   async function send(id: string, inputs: string[]): Promise<void> {
@@ -41,9 +50,9 @@ export function Phone() {
       setScreen(reply.slice(4));
       setSession(reply.startsWith("CON ") ? { id, inputs } : null);
       // The bag's code is used now: open another bag.
-      if (reply.startsWith("END Covered")) setBagKey((k) => k + 1);
+      if (reply.startsWith("END Covered")) loadBag();
     } catch (e) {
-      setScreen(`Network message:\n${e instanceof Error ? e.message : String(e)}`);
+      setScreen(`Network message:\n${errorText(e)}`);
       setSession(null);
     } finally {
       setBusy(false);
@@ -90,13 +99,24 @@ export function Phone() {
   };
 
   return (
-    <div className="screen">
-      <h1>Phone</h1>
-      <p className="lede">
-        Most smallholder farmers have a basic phone, not a smartphone or a crypto wallet. They get the same cover by dialling{" "}
-        {DIAL}: a USSD menu that works on any phone.
-      </p>
-      <div className="phone-page">
+    <div className="phone-screen">
+      <header className="phone-intro">
+        <h1>No smartphone. No wallet app.</h1>
+        <p className="lede">Dial {DIAL} on any phone, or open the Telegram bot. Same menu, same contract.</p>
+        <ul className="phone-facts">
+          <li>Activate cover with the code in the bag.</li>
+          <li>Report failed seed with no photo. Satellites carry the claim.</li>
+          <li>Rain cover is added by itself and pays by itself.</li>
+        </ul>
+        <p className="phone-bot">
+          <a className="link" href={BOT_LINK} target="_blank" rel="noreferrer">
+            Open the Telegram bot<span className="sr-only"> (opens in a new tab)</span>
+          </a>
+          <span className="small muted">There you can also share your location and send a photo with a claim.</span>
+        </p>
+      </header>
+
+      <div className="phone-device">
         <FeaturePhone
           number={number}
           screen={screen}
@@ -110,16 +130,24 @@ export function Phone() {
             if (!busy) void send(newSessionId(), []);
           }}
         />
-        <div className="phone-side">
-          <SeedBagCard onType={(code) => setInput(code)} refreshKey={bagKey} />
+        <p className="small muted">
+          Demo number <span className="mono">{number}</span>.{" "}
+          <button type="button" className="link" onClick={newNumber}>
+            Use a new number
+          </button>
+        </p>
+      </div>
 
+      <div className="phone-bag-area">
+        <div className="phone-bag-col">
+          <SeedBagCard bag={bag} onType={setInput} onAnother={loadBag} />
           <section className="phone-field" aria-labelledby="phone-field-title">
             <h2 id="phone-field-title">Your field</h2>
-            <p className="small">
+            <p className="small muted">
               The satellite checks look at your field. Set it before you activate: it goes on chain with the cover. On a real
               phone you would type it under 4.
             </p>
-            <button type="button" className="btn btn--quiet" onClick={shareLocation} disabled={busy}>
+            <button type="button" className="btn btn--quiet btn--sm" onClick={() => void shareLocation()} disabled={busy}>
               Share my location
             </button>
             {fieldNote && (
@@ -128,38 +156,27 @@ export function Phone() {
               </p>
             )}
           </section>
-
-          <section className="phone-guide" aria-labelledby="phone-guide-title">
-            <h2 id="phone-guide-title">How it works</h2>
-            <ol className="small">
-              <li>Dial {DIAL}. The first call opens a wallet for this phone number and funds it with test money.</li>
-              <li>Choose 1 and type the code from the seed bag. The cover goes on chain from the phone's wallet.</li>
-              <li>
-                Seeds did not sprout? Choose 3. No photo is needed: the satellite and rain members of the verifier committee
-                check the field, and 2 of 3 must agree.
-              </li>
-              <li>The payout lands in the phone's wallet in tUSD. Cash-out to mobile money is simulated in this demo.</li>
-            </ol>
-            <p className="small">
-              The verifier holds the keys of the phone's wallet and signs for the farmer, the way mobile money holds funds.
-              Phone numbers are stored only as keyed hashes.
-            </p>
-            <p className="small">
-              On Telegram? The same menu is at{" "}
-              <a href={BOT_LINK} target="_blank" rel="noreferrer">
-                @SeedProof_bot
-              </a>
-              , where you can also share your location and send a photo with a claim.
-            </p>
-            <p className="small muted">
-              Demo number {number}.{" "}
-              <button type="button" className="link" onClick={newNumber}>
-                Use a new number
-              </button>
-            </p>
-          </section>
         </div>
+        {typeof bag === "object" && (
+          <figure className="phone-holds">
+            <Hanging size="sm" len={5}>
+              <Tag
+                size="sm"
+                rows={[
+                  ["Bag", String(bag.bag)],
+                  ["Batch", `${bag.batch}…`],
+                  ["Held by", number],
+                ]}
+              />
+            </Hanging>
+            <figcaption>What the farmer holds after choosing 1 and typing this bag's code</figcaption>
+          </figure>
+        )}
       </div>
+
+      <p className="phone-note">
+        Phone wallets are demo wallets the service holds for the farmer, the way mobile money does. Cash-out is simulated.
+      </p>
     </div>
   );
 }

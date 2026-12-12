@@ -3,9 +3,10 @@ import type { KeyboardEvent } from "react";
 import { DIAL, splitLinks } from "../../lib/phone";
 import "./phone.css";
 
-// A basic bar phone: a monochrome screen with the USSD text, a keypad, and
+// A basic bar phone: a pale green screen with the USSD text, a keypad, and
 // green (call / send) and red (end) keys. It only draws; Phone.tsx runs the
-// session.
+// session. The screen's input line takes typing too: Enter calls or sends,
+// Escape ends.
 
 const KEYS: [string, string][] = [
   ["1", ""],
@@ -27,7 +28,7 @@ const shortLink = (href: string) => `cardanoscan …${href.slice(-8)}`;
 
 function Handset({ flip }: { flip?: boolean }) {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" style={flip ? { transform: "rotate(135deg)" } : undefined}>
+    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" style={flip ? { rotate: "135deg" } : undefined}>
       <path
         fill="currentColor"
         d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.6a1 1 0 0 1-.25 1z"
@@ -59,21 +60,21 @@ export function FeaturePhone(p: FeaturePhoneProps) {
     if (e.key === "Escape") p.onEnd();
   };
   return (
-    <div className="handset">
-      <div className="handset__top">
-        <span className="handset__speaker" />
-        <p className="handset__brand">SEEDPROOF</p>
+    <div className="phone-handset">
+      <div className="phone-handset__top" aria-hidden="true">
+        <span className="phone-handset__speaker" />
+        <span className="phone-handset__brand">Seedproof</span>
       </div>
-      <div className="lcd">
-        <div className="lcd__bar">
-          <span className="lcd__bars" aria-hidden="true">
+      <div className="phone-lcd">
+        <div className="phone-lcd__bar">
+          <span className="phone-lcd__bars" aria-hidden="true">
             ▮▮▮▯
           </span>
           <span>{p.number}</span>
         </div>
-        <p className="lcd__text" role="status" aria-live="polite" aria-busy={p.busy}>
+        <p className="phone-lcd__text" role="status" aria-live="polite" aria-busy={p.busy}>
           {p.busy ? (
-            <span className="lcd__busy">Sending</span>
+            <span className="phone-lcd__busy">Sending</span>
           ) : (
             splitLinks(p.screen).map((part, i) =>
               part.href ? (
@@ -86,7 +87,7 @@ export function FeaturePhone(p: FeaturePhoneProps) {
             )
           )}
         </p>
-        <label className="lcd__line">
+        <label className="phone-lcd__line">
           <span aria-hidden="true">&gt;</span>
           <span className="sr-only">Typed on the phone</span>
           <input
@@ -101,36 +102,43 @@ export function FeaturePhone(p: FeaturePhoneProps) {
         </label>
       </div>
 
-      <div className="handset__soft">
-        <button type="button" className="key key--call" onClick={p.onCall} disabled={p.busy}>
+      <div className="phone-handset__soft">
+        <button type="button" className="phone-key phone-key--call" onClick={p.onCall} disabled={p.busy}>
           <Handset /> {p.inSession ? "Send" : "Call"}
         </button>
         <button
           type="button"
-          className="key key--clear"
+          className="phone-key phone-key--clear"
           onClick={() => p.onInput(p.input.slice(0, -1))}
           disabled={p.busy || p.input === ""}
           aria-label="Delete the last character"
         >
           C
         </button>
-        <button type="button" className="key key--end" onClick={p.onEnd}>
+        <button type="button" className="phone-key phone-key--end" onClick={p.onEnd}>
           <Handset flip /> End
         </button>
       </div>
 
-      <div className="keypad">
+      <div className="phone-keypad">
         {KEYS.map(([digit, letters]) => (
-          <button key={digit} type="button" className="key" onClick={() => p.onInput(p.input + digit)} disabled={p.busy} aria-label={digit}>
-            <span className="key__digit">{digit}</span>
-            <span className="key__letters" aria-hidden="true">
+          <button
+            key={digit}
+            type="button"
+            className="phone-key"
+            onClick={() => p.onInput(p.input + digit)}
+            disabled={p.busy}
+            aria-label={digit}
+          >
+            <span className="phone-key__digit">{digit}</span>
+            <span className="phone-key__letters" aria-hidden="true">
               {letters}
             </span>
           </button>
         ))}
       </div>
 
-      <p className="handset__hint">
+      <p className="phone-handset__hint">
         {p.inSession ? (
           "Type your choice and press Send."
         ) : (

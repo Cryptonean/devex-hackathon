@@ -1,246 +1,434 @@
-/* The phone simulator: a basic bar phone in soil-brown plastic with a
-   monochrome LCD, next to a seed bag and a short guide. The LCD's two greens
-   are the only colours not in tokens.css: they belong to the screen. */
-.phone-page {
-  --lcd: #c3cdaa;
-  --lcd-dim: #a9b48f;
-  --lcd-ink: #1c2a1a;
+/* Phone: a dark bar phone with a pale green screen on the left; the pitch,
+   the seed bag with its code, and the tag the farmer ends up holding on the
+   right. The screen's green is a mix of the page and the band, no new colour. */
+
+.phone-screen {
   display: grid;
-  grid-template-columns: minmax(16rem, 19rem) minmax(0, 1fr);
-  gap: var(--space-8) var(--space-12);
+  grid-template-columns: minmax(17rem, 20rem) minmax(0, 1fr);
+  grid-template-areas:
+    "device intro"
+    "device bag"
+    "note   note";
+  gap: var(--space-12) var(--space-16);
   align-items: start;
 }
-@media (max-width: 52rem) {
-  .phone-page {
-    grid-template-columns: 1fr;
-    justify-items: center;
-  }
-}
-.phone-side {
-  display: grid;
-  gap: var(--space-6);
-  width: 100%;
+
+/* ---------- the pitch ---------- */
+
+.phone-intro {
+  grid-area: intro;
+  max-width: 38rem;
 }
 
-/* ---------- the handset */
-.handset {
+.phone-intro .lede {
+  margin-top: var(--space-4);
+}
+
+.phone-facts {
+  margin-top: var(--space-6);
+  border-top: 1px solid var(--line);
+}
+
+.phone-facts li {
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-lg);
+}
+
+.phone-bot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.phone-bot .link {
+  font-weight: 600;
+  font-size: var(--text-lg);
+}
+
+/* ---------- the handset ---------- */
+
+.phone-device {
+  grid-area: device;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  text-align: center;
+}
+
+.phone-handset {
   width: 100%;
   max-width: 19rem;
-  padding: var(--space-6) var(--space-4) var(--space-8);
-  border-radius: 2.2rem 2.2rem 2.8rem 2.8rem;
-  background: linear-gradient(160deg, var(--soil) 0%, var(--soil-dark) 55%);
-  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.18), inset 0 -3px 0 rgb(0 0 0 / 0.25), 0 18px 30px -12px rgb(31 61 43 / 0.45);
-  transform: rotate(-1.2deg);
+  padding: var(--space-6) var(--space-4);
+  border-radius: 2.4rem 2.4rem 2.8rem 2.8rem;
+  background: var(--ink);
+  color: var(--page);
+  box-shadow:
+    inset 0 2px 0 color-mix(in srgb, var(--page) 14%, transparent),
+    0 28px 40px -20px color-mix(in srgb, var(--ink) 70%, transparent);
 }
-.handset__top {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+
+.phone-handset__top {
+  display: grid;
+  justify-items: center;
   gap: var(--space-2);
   margin-bottom: var(--space-3);
 }
-.handset__speaker {
+
+.phone-handset__speaker {
   width: 3.5rem;
   height: 0.3rem;
   border-radius: 1rem;
-  background: rgb(0 0 0 / 0.35);
-}
-.handset__brand {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.3em;
-  color: var(--paper-deep);
-  opacity: 0.75;
+  background: color-mix(in srgb, var(--page) 22%, var(--ink));
 }
 
-/* ---------- the screen */
-.lcd {
-  background: var(--lcd);
-  color: var(--lcd-ink);
-  border: 3px solid rgb(0 0 0 / 0.55);
-  border-radius: 6px;
-  box-shadow: inset 0 0 0 1px var(--lcd-dim), inset 0 6px 10px -6px rgb(0 0 0 / 0.35);
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  line-height: 1.35;
-  padding: var(--space-2) var(--space-3);
+.phone-handset__brand {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  font-stretch: 80%;
+  opacity: 0.7;
 }
-.lcd__bar {
+
+.phone-lcd {
+  --lcd-line: color-mix(in srgb, var(--ink) 22%, transparent);
+  padding: var(--space-2) var(--space-3);
+  background: color-mix(in srgb, var(--page) 86%, var(--band));
+  color: var(--ink);
+  border-radius: var(--radius);
+  box-shadow:
+    inset 0 0 0 1px var(--lcd-line),
+    inset 0 6px 10px -6px color-mix(in srgb, var(--ink) 45%, transparent);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.phone-lcd:focus-within {
+  outline: 3px solid var(--page);
+  outline-offset: 3px;
+}
+
+.phone-lcd__bar {
   display: flex;
   justify-content: space-between;
-  font-size: 0.66rem;
-  border-bottom: 1px solid var(--lcd-dim);
   padding-bottom: 2px;
   margin-bottom: var(--space-2);
+  border-bottom: 1px solid var(--lcd-line);
+  font-size: 0.68rem;
 }
-.lcd__bars {
+
+.phone-lcd__bars {
   letter-spacing: -0.1em;
 }
-.lcd__text {
+
+.phone-lcd__text {
   height: 11.5rem;
   overflow-y: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  margin: 0;
 }
-.lcd__text a {
-  color: var(--lcd-ink);
+
+.phone-lcd__text a {
+  color: var(--ink);
   font-weight: 600;
 }
-.lcd__line {
+
+.phone-lcd__busy::after {
+  content: "_";
+  animation: phone-blink 1s steps(1) infinite;
+}
+
+.phone-lcd__line {
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  border-top: 1px solid var(--lcd-dim);
   margin-top: var(--space-2);
   padding-top: var(--space-1);
+  border-top: 1px solid var(--lcd-line);
 }
-.lcd__line input {
+
+.phone-lcd__line input {
   flex: 1;
   min-width: 0;
+  padding: 0;
   font: inherit;
   color: inherit;
   background: transparent;
-  border: none;
-  padding: 0;
-}
-.lcd__line input:focus-visible {
-  outline: none;
-}
-.lcd:focus-within {
-  outline: 3px solid var(--paper-deep);
-  outline-offset: 2px;
-}
-.lcd__busy::after {
-  content: "_";
-  animation: blink 1s steps(1) infinite;
-}
-@keyframes blink {
-  50% {
-    opacity: 0;
-  }
+  border: 0;
 }
 
-/* ---------- keys */
-.handset__soft {
+.phone-lcd__line input::placeholder {
+  color: color-mix(in srgb, var(--ink) 55%, transparent);
+}
+
+.phone-lcd__line input:focus-visible {
+  outline: none;
+}
+
+/* ---------- keys ---------- */
+
+.phone-handset__soft {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   gap: var(--space-2);
   margin: var(--space-4) 0 var(--space-3);
 }
-.key {
-  font: inherit;
-  border: none;
-  border-radius: 0.9rem;
-  background: var(--paper-raised);
-  color: var(--ink);
-  box-shadow: 0 3px 0 rgb(0 0 0 / 0.45);
+
+.phone-key {
+  border: 0;
+  border-radius: 0.7rem;
+  background: color-mix(in srgb, var(--page) 16%, var(--ink));
+  color: var(--page);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--page) 22%, transparent);
   cursor: pointer;
-  transition: transform var(--duration-fast) var(--ease), box-shadow var(--duration-fast) var(--ease);
+  transition:
+    background-color var(--fast) var(--ease),
+    translate var(--fast) var(--ease);
 }
-.key:hover:not(:disabled) {
-  background: var(--paper);
+
+.phone-key:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--page) 26%, var(--ink));
 }
-.key:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 rgb(0 0 0 / 0.45);
+
+.phone-key:active:not(:disabled) {
+  translate: 0 1px;
 }
-.key:disabled {
-  opacity: 0.55;
+
+.phone-key:disabled {
+  opacity: 0.5;
   cursor: not-allowed;
 }
-.key:focus-visible {
-  outline: 3px solid var(--paper-deep);
+
+.phone-key:focus-visible {
+  outline: 3px solid var(--page);
   outline-offset: 2px;
 }
-.key--call,
-.key--end {
+
+.phone-key--call,
+.phone-key--end {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-1);
-  font-weight: 700;
-  font-size: var(--text-sm);
   padding: var(--space-2);
-  color: var(--paper-raised);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--band-ink);
 }
-.key--call {
-  background: var(--ink);
+
+.phone-key--call {
+  background: var(--band);
 }
-.key--call:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--ink) 85%, var(--paper-raised));
+
+.phone-key--call:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--band) 85%, var(--page));
 }
-.key--end {
-  background: var(--stamp-red);
+
+.phone-key--end {
+  background: var(--no);
 }
-.key--end:hover:not(:disabled) {
-  background: var(--error-ink);
+
+.phone-key--end:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--no) 85%, var(--page));
 }
-.key--clear {
+
+.phone-key--clear {
+  padding: var(--space-2) var(--space-3);
   font-family: var(--font-mono);
   font-size: var(--text-sm);
-  padding: var(--space-2) var(--space-3);
 }
-.keypad {
+
+.phone-keypad {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: var(--space-2) var(--space-3);
 }
-.keypad .key {
+
+.phone-keypad .phone-key {
   display: grid;
   justify-items: center;
   padding: var(--space-1) 0 0.35rem;
-  border-radius: 40% 40% 45% 45% / 50% 50% 50% 50%;
 }
-.key__digit {
-  font-size: 1.3rem;
-  font-weight: 700;
-  line-height: 1.1;
+
+.phone-key__digit {
+  font: 600 1.25rem/1.1 var(--font-mono);
 }
-.key__letters {
+
+.phone-key__letters {
+  min-height: 0.7rem;
   font-family: var(--font-mono);
   font-size: 0.55rem;
   letter-spacing: 0.08em;
-  color: var(--ink-soft);
-  min-height: 0.7rem;
-}
-.handset__hint {
-  margin: var(--space-4) 0 0;
-  text-align: center;
-  color: var(--paper-deep);
-  font-size: var(--text-sm);
-}
-.handset__hint .link {
-  color: var(--paper-raised);
+  opacity: 0.7;
 }
 
-/* ---------- beside the phone */
-.seedbag {
-  max-width: 24rem;
-  transform: rotate(0.8deg);
+.phone-handset__hint {
+  margin-top: var(--space-4);
+  font-size: var(--text-sm);
+  text-align: center;
+  color: color-mix(in srgb, var(--page) 80%, transparent);
 }
-.seedbag .seedlabel__code {
-  font-size: 1.6rem;
+
+.phone-handset__hint .link {
+  color: var(--page);
 }
-.phone-guide ol {
-  margin: 0 0 var(--space-3);
-  padding-left: 1.25rem;
+
+.phone-handset .link:focus-visible {
+  outline-color: var(--page);
 }
-.phone-guide li {
-  margin-bottom: var(--space-1);
+
+/* ---------- the seed bag and the tag it becomes ---------- */
+
+.phone-bag-area {
+  grid-area: bag;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-12);
 }
-.phone-guide h2,
+
+.phone-bag-col {
+  flex: 1 1 20rem;
+  max-width: 28rem;
+  display: grid;
+  gap: var(--space-8);
+}
+
+.phone-bag {
+  filter: drop-shadow(0 14px 18px color-mix(in srgb, var(--ink) 18%, transparent));
+}
+
+/* A woven sack, a little narrower at the stitched top. */
+.phone-bag__sack {
+  position: relative;
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-6) var(--space-6);
+  background:
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--line) 40%, transparent) 0 1px, transparent 1px 5px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--line) 40%, transparent) 0 1px, transparent 1px 5px),
+    var(--paper);
+  clip-path: polygon(3% 0, 97% 0, 100% 100%, 0 100%);
+}
+
+.phone-bag__sack::before {
+  content: "";
+  position: absolute;
+  inset: var(--space-3) 5% auto;
+  border-top: 2px dashed var(--soft);
+}
+
+.phone-bag__brand {
+  font-weight: 800;
+  font-stretch: 72%;
+  font-size: var(--text-xl);
+  line-height: 1;
+}
+
+.phone-bag__title {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  font-stretch: 90%;
+}
+
+.phone-bag__weight {
+  font: 500 var(--text-base) var(--font-mono);
+}
+
+.phone-bag__which {
+  color: var(--soft);
+}
+
+.phone-bag__code {
+  margin-top: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--paper-sunk);
+  border: 2px dashed var(--ink);
+  border-radius: var(--radius);
+}
+
+.phone-bag__digits {
+  font-size: clamp(1.2rem, 1rem + 1vw, 1.55rem);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+
+.phone-bag__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
+  margin-top: var(--space-2);
+}
+
+.phone-bag__how {
+  margin-top: var(--space-3);
+}
+
+.phone-field {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+
 .phone-field h2 {
   font-size: var(--text-lg);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .handset,
-  .seedbag {
-    transform: none;
+.phone-holds {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  margin: var(--space-2) auto 0;
+}
+
+.phone-holds figcaption {
+  max-width: 16rem;
+  font-size: var(--text-sm);
+  text-align: center;
+  color: var(--soft);
+}
+
+.phone-note {
+  grid-area: note;
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--line);
+  color: var(--soft);
+}
+
+/* ---------- one column ---------- */
+
+@media (max-width: 52rem) {
+  .phone-screen {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "intro"
+      "device"
+      "bag"
+      "note";
+    gap: var(--space-12);
   }
-  .lcd__busy::after {
+
+  .phone-bag-col {
+    max-width: none;
+  }
+}
+
+@keyframes phone-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone-lcd__busy::after {
     animation: none;
   }
 }
