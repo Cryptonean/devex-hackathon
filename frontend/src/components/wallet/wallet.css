@@ -1,0 +1,183 @@
+/* The Connect a wallet panel: a native modal dialog, paper on a dimmed field. */
+
+.wallet-panel {
+  width: min(100% - 2 * var(--space-4), 42rem);
+  max-height: calc(100dvh - var(--space-16) - var(--space-4));
+  margin: var(--space-16) var(--gutter) auto auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 2rem 4rem -1.5rem rgba(10, 30, 18, 0.5);
+  overflow: auto;
+}
+
+.wallet-panel[open] {
+  animation: wallet-in 0.28s var(--ease);
+}
+
+.wallet-panel::backdrop {
+  background: color-mix(in srgb, var(--ink) 40%, transparent);
+}
+
+.wallet-panel__body {
+  padding: var(--space-8) var(--space-8) var(--space-6);
+}
+
+.wallet-panel__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
+.wallet-panel__head h2 {
+  font-size: var(--text-xl);
+  font-weight: 800;
+  font-stretch: 70%;
+  line-height: 1;
+}
+
+.wallet-panel__close {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.wallet-panel__say {
+  margin-top: var(--space-2);
+  color: var(--soft);
+  line-height: 1.4;
+}
+
+.wallet-list {
+  margin-top: var(--space-6);
+}
+
+.wallet-item {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+  gap: var(--space-3) var(--space-4);
+  align-items: center;
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.wallet-item:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.wallet-ico {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius);
+  object-fit: contain;
+}
+
+.wallet-ico--letter {
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  color: var(--page);
+  font-weight: 700;
+}
+
+.wallet-name {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.wallet-uses {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.wallet-none {
+  margin-top: var(--space-6);
+  padding: var(--space-3) var(--space-4);
+  background: var(--paper-sunk);
+  border-radius: var(--radius);
+}
+
+.wallet-panel__fine {
+  margin-top: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--soft);
+  line-height: 1.45;
+}
+
+.wallet-or {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-6);
+  align-items: center;
+  margin-top: var(--space-6);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--line);
+}
+
+.wallet-or p {
+  line-height: 1.4;
+}
+
+/* The button sits beside the line; the demo flow's progress spans the row under both. */
+.wallet-or .action {
+  display: contents;
+}
+
+.wallet-or .action__row {
+  justify-content: flex-end;
+}
+
+.wallet-or .status {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+
+.wallet-or__tap {
+  grid-column: 1 / -1;
+}
+
+@keyframes wallet-in {
+  from {
+    opacity: 0;
+    translate: 0 -0.75rem;
+  }
+}
+
+@media (max-width: 40rem) {
+  .wallet-panel {
+    max-height: calc(100dvh - 2 * var(--space-4));
+    margin: var(--space-4) auto auto;
+  }
+
+  .wallet-panel__body {
+    padding: var(--space-6) var(--space-4) var(--space-4);
+  }
+
+  .wallet-item {
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+  }
+
+  .wallet-uses {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+
+  .wallet-or {
+    grid-template-columns: 1fr;
+  }
+
+  .wallet-or .action__row {
+    justify-content: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wallet-panel[open] {
+    animation: none;
+  }
+}
