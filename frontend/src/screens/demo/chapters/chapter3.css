@@ -51,7 +51,8 @@
   margin-left: -0.65em;
   border-radius: 50%;
   background: var(--page);
-  border: 0.2em solid var(--ink);
+  /* The CIP-113 path: Cardano blue. */
+  border: 0.2em solid var(--accent);
   transition:
     background-color 0.3s,
     border-color 0.3s;
@@ -65,6 +66,7 @@
   white-space: nowrap;
   font-size: 1.05em;
   font-weight: 600;
+  color: var(--accent);
 }
 
 .cx-c3-node.is-down b {
@@ -73,7 +75,7 @@
 }
 
 .cx-c3-node.is-on {
-  background: var(--ink);
+  background: var(--accent);
 }
 
 .cx-c3-node--gate {

@@ -24,6 +24,8 @@
   --no-ink: #8a2a1a;
   --no-wash: #f4ddd5;
   --money: #e6b43c;
+  /* Cardano blue: the contrast colour, for the Cardano pieces Seedproof is built on. */
+  --accent: #0033ad;
   --money-ink: #6f520c;
   --focus: #11261b;
 

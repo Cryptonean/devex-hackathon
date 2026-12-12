@@ -203,7 +203,9 @@ export function Farmer(props: Props) {
             <summary>How it works</summary>
             <ul>
               <li>Each bag code works once. A second use is refused, so a fake bag shows.</li>
-              <li>Your cover is a CIP-113 token. It can't be moved or sold.</li>
+              <li>
+                Your cover is a <span className="cip">CIP-113</span> token. It can't be moved or sold.
+              </li>
               <li>Seed failed? Send a field photo. Three verifiers check it; two signatures pay.</li>
               <li>Part is paid at once; the rest vests and you collect it here.</li>
               <li>The field pin is public. Without yours, it is a demo farm near Mukono, Uganda.</li>

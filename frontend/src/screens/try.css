@@ -293,8 +293,8 @@
   padding: 0 0.65em;
   border-radius: 99px;
   background: var(--paper);
-  box-shadow: inset 0 0 0 1px var(--line);
-  color: var(--soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
+  color: var(--accent);
   text-decoration: none;
   vertical-align: baseline;
   transition: box-shadow var(--fast) var(--ease), color var(--fast) var(--ease);
@@ -305,8 +305,12 @@
 }
 
 .try-page .txref:hover {
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+/* The cover's CIP-113 details: Cardano blue. */
+.try-cover__details > summary {
+  color: var(--accent);
 }
 
 .try-print-only {

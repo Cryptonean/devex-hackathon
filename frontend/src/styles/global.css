@@ -205,14 +205,22 @@ h3 {
   border: 0;
   padding: 0;
   cursor: pointer;
-  color: inherit;
+  color: var(--accent);
   text-decoration: underline;
   text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, var(--accent) 50%, transparent);
   text-underline-offset: 0.22em;
 }
 
 .link:hover {
   text-decoration-thickness: 2px;
+  text-decoration-color: var(--accent);
+}
+
+/* "CIP-113" named as a fact: Cardano blue, like every Cardano piece of the app. */
+.cip {
+  color: var(--accent);
+  font-weight: 600;
 }
 
 /* ---------- fields ---------- */

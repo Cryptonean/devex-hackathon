@@ -310,7 +310,15 @@ export function Player({ source, paused, hold, onPick, restart, onEnd }: PlayerP
           <p aria-live="polite" aria-atomic="true">
             {line && (
               <span key={line.id} className="demo-cap__in">
-                {line.caption}
+                {line.caption.split(/(CIP-113)/).map((part, i) =>
+                  part === "CIP-113" ? (
+                    <span key={i} className="cip">
+                      {part}
+                    </span>
+                  ) : (
+                    part
+                  ),
+                )}
               </span>
             )}
           </p>

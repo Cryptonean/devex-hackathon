@@ -40,16 +40,16 @@ export function Check({ farmerAddress }: CheckProps) {
         <p className="lede">Four checks anyone can run. No wallet needed.</p>
       </header>
       <ol className="check-list">
-        <CheckRow id="check-contract" claim="This is the real contract." line="Script and CIP-113 cover policy, read from preprod." pass={pass.contract}>
+        <CheckRow id="check-contract" claim="This is the real contract." line={<>Script and <span className="cip">CIP-113</span> cover policy, read from preprod.</>} pass={pass.contract}>
           <ContractCheck onPass={mark.contract} />
         </CheckRow>
-        <CheckRow id="check-cover" claim="This farmer is really covered." line="Covers are CIP-113 tokens anyone can read." pass={pass.cover}>
+        <CheckRow id="check-cover" claim="This farmer is really covered." line={<>Covers are <span className="cip">CIP-113</span> tokens anyone can read.</>} pass={pass.cover}>
           <VerifyCover initial={farmerAddress} onPass={mark.cover} />
         </CheckRow>
         <CheckRow
           id="check-payout"
           claim="This payout really happened."
-          line="Proved in your browser with Mithril."
+          line={<>Proved in your browser with <span className="cip">Mithril</span>.</>}
           pass={pass.payout}
           more={
             <p>
@@ -96,7 +96,7 @@ function CheckRow({
 }: {
   id: string;
   claim: string;
-  line: string;
+  line: ReactNode;
   pass?: boolean;
   more?: ReactNode;
   children: ReactNode;
@@ -220,7 +220,9 @@ function ContractCheck({ onPass }: { onPass: Pass }) {
               <dd>
                 <Hash value={info.policyId} href={policyLink(info.policyId)} />
               </dd>
-              <dt>Cover policy (CIP-113)</dt>
+              <dt>
+                Cover policy (<span className="cip">CIP-113</span>)
+              </dt>
               <dd>
                 <Hash value={info.coverPolicy} href={policyLink(info.coverPolicy)} />
               </dd>
