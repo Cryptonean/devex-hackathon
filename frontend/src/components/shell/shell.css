@@ -1,0 +1,167 @@
+/* The top bar. */
+
+/* Fixed over the page: the sheets slide up under it. */
+.nav {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 30;
+  background: var(--page);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--line) 70%, transparent);
+}
+
+.nav__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-8);
+  padding-block: var(--space-4);
+}
+
+.nav__mark {
+  font-size: 1.6rem;
+  font-weight: 800;
+  font-stretch: 72%;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.nav__links ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-6);
+}
+
+.nav__links a {
+  display: inline-block;
+  padding-block: var(--space-1);
+  color: var(--soft);
+  text-decoration: none;
+  box-shadow: inset 0 -2px 0 transparent;
+  transition:
+    color var(--fast) var(--ease),
+    box-shadow var(--fast) var(--ease);
+}
+
+.nav__links a:hover {
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--line);
+}
+
+.nav__links a[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--band);
+}
+
+.nav__net {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--soft);
+}
+
+.nav__net i {
+  width: 0.55em;
+  height: 0.55em;
+  border-radius: 50%;
+  background: var(--ok);
+}
+
+.nav__connect {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  padding: 0.5em 0.95em;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease);
+}
+
+.nav__connect:hover {
+  background: var(--paper);
+}
+
+.nav__connect--on {
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+
+.nav__connect--on i {
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 50%;
+  background: var(--ok);
+}
+
+@media (max-width: 860px) {
+  .nav__net {
+    display: none;
+  }
+
+  .nav__connect {
+    margin-left: auto;
+  }
+
+  .nav__links {
+    order: 3;
+    width: 100%;
+  }
+}
+
+/* ---------- the sheets: one long page, each section slides up over the last ---------- */
+
+.sheet {
+  position: sticky;
+  top: var(--sheet-top, 0px);
+  min-height: 100svh;
+  padding-top: calc(var(--nav-h, 5rem) + var(--space-6));
+  padding-bottom: var(--space-12);
+  background: var(--page);
+}
+
+/* Every sheet after the first is a page sliding up over the one before. */
+.sheet--over {
+  border-radius: 28px 28px 0 0;
+  box-shadow: 0 -14px 30px -24px rgba(10, 30, 18, 0.35);
+}
+
+/* Darkens a sheet while the next one covers it (opacity set from the scroll). */
+.sheet__shade {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: var(--ink);
+  opacity: 0;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.sheet-mark {
+  height: 0;
+}
+
+/* Before a sheet comes within reach it keeps its place, empty. */
+.sheet__waiting {
+  min-height: 60svh;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    position: relative;
+    top: auto;
+  }
+
+  .sheet__shade {
+    display: none;
+  }
+}
