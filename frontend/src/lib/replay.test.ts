@@ -8,10 +8,6 @@ import {
   parseRecordedRun,
   type RecordedRun,
   recordRun,
-  REPLAY_SECONDS,
-  REPLAY_TOTAL_MS,
-  replayAt,
-  replayStartMs,
   STEP_IDS,
   type Steps,
   stepsUpTo,
@@ -43,29 +39,7 @@ function recorded(): RecordedRun {
   return run;
 }
 
-describe("replay schedule", () => {
-  it("lasts about a minute, with the three stories longer", () => {
-    expect(REPLAY_TOTAL_MS).toBeGreaterThanOrEqual(55_000);
-    expect(REPLAY_TOTAL_MS).toBeLessThanOrEqual(65_000);
-    expect(REPLAY_SECONDS.transfer).toBeGreaterThanOrEqual(10);
-    expect(REPLAY_SECONDS.claim).toBeGreaterThanOrEqual(8);
-    expect(REPLAY_SECONDS.pay).toBeGreaterThanOrEqual(6);
-  });
-
-  it("maps elapsed time to the step on screen and how far through it", () => {
-    expect(replayAt(0)).toEqual({ index: 0, progress: 0, done: false });
-    expect(replayAt(-50)).toEqual({ index: 0, progress: 0, done: false });
-    expect(replayAt(1_500)).toEqual({ index: 0, progress: 0.5, done: false });
-    const transfer = STEP_IDS.indexOf("transfer");
-    expect(replayAt(replayStartMs(transfer) + 5_000)).toEqual({ index: transfer, progress: 0.5, done: false });
-    expect(replayAt(REPLAY_TOTAL_MS)).toEqual({ index: STEP_IDS.length - 1, progress: 1, done: true });
-  });
-
-  it("starts every step where a tick jumps to", () => {
-    STEP_IDS.forEach((_, i) => expect(replayAt(replayStartMs(i)).index).toBe(i));
-    expect(replayStartMs(STEP_IDS.length)).toBe(REPLAY_TOTAL_MS);
-  });
-
+describe("showing a replay", () => {
   it("shows the time as m:ss", () => {
     expect(fmtClock(14_900)).toBe("0:14");
     expect(fmtClock(60_000)).toBe("1:00");

@@ -1,24 +1,17 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import type { RoleWallets, ScreenProps } from "../App";
-import {
-  fmtClock,
-  loadRecordedRun,
-  type RecordedRun,
-  recordRun,
-  REPLAY_TOTAL_MS,
-  replayAt,
-  replayStartMs,
-  STEP_IDS,
-  stepsUpTo,
-} from "../lib/replay";
+import { fmtClock, loadRecordedRun, parseRecordedRun, type RecordedRun, recordRun } from "../lib/replay";
 import { useNow } from "../lib/useNow";
-import { DemoView } from "./demo/DemoView";
+import type { ChapterNo } from "./demo/chapters/beats";
+import { Player } from "./demo/chapters/Player";
+import { waitLine } from "./demo/chapters/playerLogic";
 import { startLiveRun, useLiveRun } from "./demo/liveRun";
 import "./demo/demo.css";
 
-// The demo: by default a replay of one real preprod run in about a minute;
-// at #demo/live, a fresh run with real test transactions (about 6½ minutes).
+// The demo tells one real preprod run in 5 chapters, with captions and a
+// voice. By default it replays a recorded run in about 1½ minutes; at
+// #demo/live it follows a fresh run with real test transactions (about 6½ min).
 
 /** "replay" plays the recorded real run; "live" offers a fresh run on preprod. */
 export type DemoMode = "replay" | "live";
@@ -27,14 +20,14 @@ export type DemoProps = ScreenProps & {
   mode?: DemoMode;
   /** The live run makes fresh demo wallets: hand them to the app. */
   onWallets: (w: RoleWallets) => void;
-  /** The section is on screen: the replay plays only then. */
+  /** The section is on screen: the demo plays only then. */
   inView?: boolean;
 };
 
 export function Demo({ mode, inView = true, ...props }: DemoProps) {
   return (
     <section className="demo" aria-labelledby="demo-title">
-      {mode === "live" ? <LiveDemo {...props} /> : <ReplayDemo inView={inView} />}
+      {mode === "live" ? <LiveDemo {...props} inView={inView} /> : <ReplayDemo inView={inView} />}
     </section>
   );
 }
@@ -67,99 +60,91 @@ function useRecordedRun(): Loaded {
   return loaded;
 }
 
-/** A clock for the replay: elapsed ms, stopped at the end. */
-function useReplayClock(total: number) {
-  // `since` is set while playing: elapsed = base + time since then.
-  // Starts paused: the player presses play once its section is on screen.
-  const [clock, setClock] = useState<{ base: number; since?: number }>(() => ({ base: 0 }));
-  const [, tick] = useState(0);
-  const playing = clock.since !== undefined;
-  const read = (c: typeof clock) => Math.min(total, c.base + (c.since === undefined ? 0 : performance.now() - c.since));
-  const elapsed = read(clock);
-  const ended = elapsed >= total;
-
-  useEffect(() => {
-    if (!playing) return;
-    const id = setInterval(() => tick((t) => t + 1), 200);
-    return () => clearInterval(id);
-  }, [playing]);
-  useEffect(() => {
-    if (playing && ended) setClock({ base: total });
-  }, [playing, ended, total]);
-
-  return {
-    elapsed,
-    playing: playing && !ended,
-    ended,
-    play: () => setClock((c) => ({ base: c.base >= total ? 0 : c.base, since: performance.now() })),
-    pause: () => setClock((c) => ({ base: read(c) })),
-    restart: () => setClock({ base: 0, since: performance.now() }),
-    seek: (ms: number) => setClock((c) => ({ base: ms, since: c.since === undefined ? undefined : performance.now() })),
-  };
-}
+/** Dev only: a sample run to try the player before a real one is recorded. Never in the build. */
+const loadSample = import.meta.env.DEV
+  ? async (): Promise<RecordedRun> => parseRecordedRun((await import("./demo/chapters/fixture.json")).default)
+  : undefined;
 
 const fmtDay = (ms: number) => new Date(ms).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
 
 function ReplayDemo({ inView }: { inView: boolean }) {
   const loaded = useRecordedRun();
+  const [sample, setSample] = useState<RecordedRun>();
+  const [sampleError, setSampleError] = useState<string>();
   const live = useLiveRun();
   const liveNote = live.run.status === "running" && (
     <p className="small">
       A live run is going in this browser. <a href="#demo/live">Watch it</a>
     </p>
   );
-  if (loaded.status !== "ready") {
-    return (
-      <header className="demo-bar demo-bar--empty">
-        <h1 id="demo-title">{loaded.status === "loading" ? "Loading the replay" : "No recorded run yet"}</h1>
-        {loaded.status === "loading" && <span className="spinner" aria-hidden="true" />}
-        {loaded.status === "missing" && <p className="lede">The replay plays a real run on Cardano preprod. None has been recorded for this site yet, so run it live instead.</p>}
-        {loaded.status === "error" && (
-          <p className="status status--error" role="alert">
-            {loaded.message}
-          </p>
-        )}
-        {loaded.status !== "loading" && (
+  const run = loaded.status === "ready" ? loaded.run : sample;
+  if (run) return <ReplayPlayer run={run} liveNote={liveNote} inView={inView} />;
+
+  const preview = () => loadSample?.().then(setSample, (e: unknown) => setSampleError(e instanceof Error ? e.message : String(e)));
+  return (
+    <header className="demo-bar demo-bar--empty">
+      <h1 id="demo-title">{loaded.status === "loading" ? "Loading the replay" : "No recorded run yet"}</h1>
+      {loaded.status === "loading" && <span className="spinner" aria-hidden="true" />}
+      {loaded.status === "missing" && <p className="lede">The replay plays a real run on Cardano preprod. None has been recorded for this site yet, so run it live instead.</p>}
+      {loaded.status === "error" && (
+        <p className="status status--error" role="alert">
+          {loaded.message}
+        </p>
+      )}
+      {loaded.status !== "loading" && (
+        <div className="demo-bar__acts">
           <a className="btn" href="#demo/live">
             Run it live <small>about 6½ min</small>
           </a>
-        )}
-        {liveNote}
-      </header>
-    );
-  }
-  return <ReplayPlayer run={loaded.run} liveNote={liveNote} inView={inView} />;
+          {loadSample && loaded.status === "missing" && (
+            <button type="button" className="btn btn--quiet" onClick={() => void preview()}>
+              Preview with the sample run (dev only)
+            </button>
+          )}
+        </div>
+      )}
+      {sampleError && (
+        <p className="status status--error" role="alert">
+          {sampleError}
+        </p>
+      )}
+      {liveNote}
+    </header>
+  );
 }
 
 function ReplayPlayer({ run, liveNote, inView }: { run: RecordedRun; liveNote: ReactNode; inView: boolean }) {
-  const clock = useReplayClock(REPLAY_TOTAL_MS);
+  const [playing, setPlaying] = useState(false);
+  const [ended, setEnded] = useState(false);
+  const [restart, setRestart] = useState(0);
   // Play when the section arrives; pause when it scrolls away. A pause the
   // viewer pressed stays paused.
   const pausedByScroll = useRef(true);
   useEffect(() => {
-    if (inView && pausedByScroll.current && !clock.ended) {
+    if (inView && pausedByScroll.current) {
       pausedByScroll.current = false;
-      clock.play();
-    } else if (!inView && clock.playing) {
+      setPlaying(true);
+    } else if (!inView && playing) {
       pausedByScroll.current = true;
-      clock.pause();
+      setPlaying(false);
     }
     // Only the section coming and going decides this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inView]);
-  const at = replayAt(clock.elapsed);
+  const again = () => {
+    setEnded(false);
+    setRestart((r) => r + 1);
+    setPlaying(true);
+  };
   return (
     <>
       <header className="demo-bar">
         <h1 id="demo-title">Replay of a real run from {fmtDay(run.recordedAt)}</h1>
-        <p className="demo-bar__time mono">
-          {fmtClock(clock.elapsed)} of {fmtClock(REPLAY_TOTAL_MS)}
-        </p>
         <div className="demo-bar__acts">
-          <button type="button" className="btn btn--sm" onClick={clock.playing ? clock.pause : clock.play}>
-            {clock.playing ? "Pause" : clock.ended ? "Play again" : "Play"}
+          <button type="button" className="btn btn--sm" onClick={ended ? again : () => setPlaying((p) => !p)}>
+            {ended ? "Play again" : playing ? "Pause" : "Play"}
           </button>
-          <button type="button" className="btn btn--quiet btn--sm" onClick={clock.restart}>
+          <button type="button" className="btn btn--quiet btn--sm" onClick={again}>
             Restart
           </button>
           <a className="link" href="#demo/live">
@@ -167,20 +152,19 @@ function ReplayPlayer({ run, liveNote, inView }: { run: RecordedRun; liveNote: R
           </a>
         </div>
         <p className="demo-bar__note small">
-          The live run took {fmtClock(run.durationMs)}; this plays it in {fmtClock(REPLAY_TOTAL_MS)}. Every link opens its real
-          transaction.
+          The live run took {fmtClock(run.durationMs)}; this tells it in about 1½ minutes. Every chip opens its real transaction.
         </p>
         {liveNote}
       </header>
-      <DemoView
-        index={at.index}
-        steps={stepsUpTo(run.steps, at.index)}
-        facts={run}
-        replay
-        progress={at.progress}
-        fallbackActivatedAt={run.activatedAt}
-        now={run.recordedAt}
-        onPick={(i) => clock.seek(replayStartMs(i))}
+      <Player
+        source={{ replay: true, run }}
+        paused={!playing}
+        restart={restart}
+        onEnd={() => setEnded(true)}
+        onPick={() => {
+          setEnded(false);
+          setPlaying(true);
+        }}
       />
     </>
   );
@@ -197,18 +181,17 @@ function saveRecording(run: RecordedRun) {
   setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }
 
-function LiveDemo({ update, addActivity, changed, onWallets }: Omit<DemoProps, "mode">) {
-  const { run, steps, facts, current } = useLiveRun();
+function LiveDemo({ update, addActivity, changed, onWallets, inView = true }: Omit<DemoProps, "mode">) {
+  const { run, steps, facts } = useLiveRun();
   const now = useNow();
-  // A tick the user picked; undefined follows the run.
-  const [picked, setPicked] = useState<number>();
+  // A chapter the viewer picked; undefined follows the run.
+  const [hold, setHold] = useState<ChapterNo>();
   const start = () => {
-    setPicked(undefined);
+    setHold(undefined);
     void startLiveRun({ update, addActivity, changed, onWallets });
   };
-  const followed = STEP_IDS.indexOf(current);
-  const index = picked ?? followed;
   const took = fmtClock((run.endedAt ?? now) - (run.startedAt ?? now));
+  const waiting = run.status === "running" ? waitLine(steps, now) : undefined;
   const recording =
     import.meta.env.DEV && run.status === "done" && run.startedAt && run.endedAt
       ? recordRun({ steps, facts, startedAt: run.startedAt, endedAt: run.endedAt })
@@ -242,8 +225,8 @@ function LiveDemo({ update, addActivity, changed, onWallets }: Omit<DemoProps, "
               Save as the replay
             </button>
           )}
-          {run.status === "running" && picked !== undefined && (
-            <button type="button" className="btn btn--quiet btn--sm" onClick={() => setPicked(undefined)}>
+          {hold !== undefined && (
+            <button type="button" className="btn btn--quiet btn--sm" onClick={() => setHold(undefined)}>
               Follow the run
             </button>
           )}
@@ -251,6 +234,7 @@ function LiveDemo({ update, addActivity, changed, onWallets }: Omit<DemoProps, "
             Watch the replay instead
           </a>
         </div>
+        {waiting && <p className="demo-bar__note demo-bar__wait mono small">{waiting}</p>}
         {recording && <p className="demo-bar__note small">Dev build: the file goes in frontend/public/replay/run.json.</p>}
         {run.error && (
           <p className="status status--error" role="alert">
@@ -259,15 +243,7 @@ function LiveDemo({ update, addActivity, changed, onWallets }: Omit<DemoProps, "
         )}
         {run.status === "done" && <p className="demo-bar__note small">The batch and its labels are on Try it yourself, with every transaction.</p>}
       </header>
-      <DemoView
-        index={index}
-        steps={steps}
-        facts={facts}
-        replay={false}
-        fallbackActivatedAt={run.startedAt ?? now}
-        now={now}
-        onPick={(i) => setPicked(run.status === "running" && i === followed ? undefined : i)}
-      />
+      <Player source={{ replay: false, steps, facts }} paused={!inView} hold={hold} onPick={setHold} restart={run.startedAt} />
     </>
   );
 }

@@ -3,9 +3,9 @@ import type { ClaimResult } from "./claim";
 import { parseLot } from "./lots";
 import type { StoredTerms } from "./session";
 
-// The replay: one real preprod run, recorded from the live demo, played back
-// in about a minute through the same screen. Nothing here is made up: every
-// state and transaction hash is what the runner reported during that run.
+// The replay: one real preprod run, recorded from the live demo, told again
+// through the same screen. Nothing here is made up: every state and
+// transaction hash is what the runner reported during that run.
 
 /** The demo's 13 steps, in the order they happen. */
 export const STEP_IDS: readonly StepId[] = [
@@ -161,40 +161,7 @@ export async function loadRecordedRun(fetchFn: typeof fetch = fetch, base: strin
   return parseRecordedRun(body);
 }
 
-// ---------- the schedule: about 60 s for the whole run ----------
-
-/** Seconds each step stays on screen. The three told as a story get longer. */
-export const REPLAY_SECONDS: Record<StepId, number> = {
-  fund: 3,
-  register: 4,
-  activate1: 4,
-  activate2: 3,
-  weather: 3,
-  transfer: 10,
-  claim: 8,
-  pay: 6,
-  lot: 5,
-  weatherPaid: 4,
-  collect: 3,
-  expire: 3,
-  close: 4,
-};
-
-const DURATIONS = STEP_IDS.map((id) => REPLAY_SECONDS[id] * 1000);
-export const REPLAY_TOTAL_MS = DURATIONS.reduce((a, b) => a + b, 0);
-
-/** When step `index` starts in the replay (ms from the start). */
-export const replayStartMs = (index: number): number => DURATIONS.slice(0, index).reduce((a, b) => a + b, 0);
-
-/** Which step is on screen `elapsedMs` into the replay, and how far through it (0 to 1). */
-export function replayAt(elapsedMs: number): { index: number; progress: number; done: boolean } {
-  let start = 0;
-  for (const [index, ms] of DURATIONS.entries()) {
-    if (elapsedMs < start + ms) return { index, progress: Math.max(0, elapsedMs - start) / ms, done: false };
-    start += ms;
-  }
-  return { index: DURATIONS.length - 1, progress: 1, done: true };
-}
+// ---------- showing it ----------
 
 /** 14_000 → "0:14". */
 export function fmtClock(ms: number): string {

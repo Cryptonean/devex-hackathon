@@ -23,8 +23,8 @@ import { STEP_COPY } from "./copy";
 const SAMPLE_PHOTO = "/samples/sample-1.jpg";
 
 /** Demo weather cover: 5 tUSD per bag if under 20 mm of rain falls in a 2-minute window. */
-const WEATHER_PAYOUT = 5_000_000n;
-const WEATHER_THRESHOLD_TENTHS = 200;
+export const WEATHER_PAYOUT = 5_000_000n;
+export const WEATHER_THRESHOLD_TENTHS = 200;
 const WEATHER_WINDOW_MS = 120_000;
 const WEATHER_WAIT_MS = 8 * 60_000;
 

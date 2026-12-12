@@ -39,7 +39,7 @@ export function Home() {
           </p>
           <div className="home__cta">
             <a className="btn" href="#demo/replay">
-              Watch a real run <small>60 s</small>
+              Watch a real run <small>1½ min</small>
             </a>
             <a className="link home__live" href="#demo/live">
               Run it live, 6½ min
