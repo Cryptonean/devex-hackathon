@@ -6,17 +6,23 @@ import { describe, expect, it, vi } from "vitest";
 
 import { DEMO_FARM } from "../location.js";
 import { geohashEncode } from "../weather.js";
-import { MAIN, txLink } from "./menu.js";
+import { ASK_CODE, MAIN, txLink } from "./menu.js";
 import type { Phone } from "./service.js";
-import { type PaidRainCover, rainPaidNotifier, rainPaidText, telegramBot, TelegramChats, type TelegramMessage } from "./telegram.js";
+import { forChat, type PaidRainCover, rainPaidNotifier, rainPaidText, telegramBot, TelegramChats, type TelegramMessage } from "./telegram.js";
 import { userId } from "./wallets.js";
 
 const SALT = "s".repeat(32);
 const TOKEN = "123:TEST";
 const API = `https://api.telegram.org/bot${TOKEN}`;
 const USER = userId(SALT, "tg", "42");
+const MENU = {
+  keyboard: [[{ text: "🌱 Cover my seed bag" }], [{ text: "📋 My covers" }, { text: "💸 My seeds failed" }], [{ text: "📍 Share my field", request_location: true }]],
+  resize_keyboard: true,
+  is_persistent: true,
+};
+const buttons = (...texts: string[]) => ({ keyboard: texts.map((text) => [{ text }]), resize_keyboard: true, one_time_keyboard: true });
 
-function setup(updates: unknown[] = []) {
+function setup(updates: unknown[] = [], bag: ReturnType<Phone["showBag"]> = null) {
   const sent: { url: string; body: Record<string, unknown> | undefined }[] = [];
   const fetchFake = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     const u = String(url);
@@ -29,12 +35,15 @@ function setup(updates: unknown[] = []) {
   const phone: Phone = {
     answer: vi.fn(async (_user: string, text: string) => {
       if (text === "") return MAIN;
-      if (text === "1") return "CON Type the code from inside your seed bag:";
+      if (text === "1") return ASK_CODE;
+      if (text === "2") return "END Your covers (UTC):\n1 Bag 1 (5f3a): claim by 19 Dec 10:42\n2 Bag 2 (5f3a): claim time over";
+      if (text === "3") return "CON Which bag failed? No photo needed.\n1 Bag 1 (5f3a)\n2 Bag 2 (5f3a)";
       return `END Got ${text}`;
     }),
     setField: vi.fn(async () => undefined),
     attachPhoto: vi.fn(),
-    showBag: () => null,
+    showBag: () => bag,
+    demoFieldIfNone: vi.fn(async () => undefined),
   };
   const log = vi.fn();
   const bot = telegramBot({ token: TOKEN, salt: SALT, phone, fetch: fetchFake as typeof fetch, log });
@@ -45,26 +54,60 @@ function setup(updates: unknown[] = []) {
 const msg = (over: Partial<TelegramMessage>): TelegramMessage => ({ chat: { id: 7, type: "private" }, from: { id: 42 }, ...over });
 
 describe("telegramBot", () => {
-  it("shows the menu with a button per option", async () => {
+  it("welcomes with the main buttons in words, for /start and /help", async () => {
     const { bot, phone, replies } = setup();
     await bot.handle(msg({ text: "/start" }));
     expect(phone.answer).toHaveBeenCalledWith(USER, "", expect.objectContaining({ origin: "telegram", telegramChat: 7 }));
     const [reply] = replies();
     expect(reply.chat_id).toBe(7);
-    expect(reply.text).toBe(MAIN.slice(4));
-    expect(reply.reply_markup).toMatchObject({ keyboard: [[{ text: "1 Activate cover" }], [{ text: "2 My covers" }], [{ text: "3 Report failed seeds" }], [{ text: "4 Set field location" }], [{ text: "5 Help" }]] });
+    expect(reply.text).toMatch(/^Seedproof: crop cover inside your seed bag\./);
+    expect(reply.text).not.toMatch(/\d /);
+    expect(reply.reply_markup).toEqual(MENU);
+    await bot.handle(msg({ text: "/help" }));
+    expect(replies()[1].text).toBe(reply.text);
   });
 
   it("keeps the session's inputs until the menu ends", async () => {
     const { bot, phone, replies } = setup();
-    await bot.handle(msg({ text: "1 Activate cover" }));
-    expect(replies()[0].reply_markup).toEqual({ remove_keyboard: true });
+    await bot.handle(msg({ text: "🌱 Cover my seed bag" }));
+    expect(phone.answer).toHaveBeenLastCalledWith(USER, "1", expect.anything());
+    expect(replies()[0].reply_markup).toEqual(buttons("🎁 Use a demo bag"));
     await bot.handle(msg({ text: "1234 5678" }));
     expect(phone.answer).toHaveBeenLastCalledWith(USER, "1*1234 5678", expect.anything());
     expect(replies()[1].text).toBe("Got 1*1234 5678");
-    expect(replies()[1].reply_markup).toMatchObject({ keyboard: [[{ text: "Menu" }], [{ text: "Share my field location", request_location: true }]] });
+    expect(replies()[1].reply_markup).toEqual(MENU);
     await bot.handle(msg({ text: "2" }));
     expect(phone.answer).toHaveBeenLastCalledWith(USER, "2", expect.anything());
+  });
+
+  it("shows options as buttons in words, picks one by its label, and a main button starts afresh", async () => {
+    const { bot, phone, replies } = setup();
+    await bot.handle(msg({ text: "💸 My seeds failed" }));
+    expect(replies()[0]).toMatchObject({ text: "Which bag failed? No photo needed.", reply_markup: buttons("Bag 1 (5f3a)", "Bag 2 (5f3a)") });
+    await bot.handle(msg({ text: "Bag 2 (5f3a)" }));
+    expect(phone.answer).toHaveBeenLastCalledWith(USER, "3*2", expect.anything());
+    await bot.handle(msg({ text: "🌱 Cover my seed bag" }));
+    await bot.handle(msg({ text: "📋 My covers" }));
+    expect(phone.answer).toHaveBeenLastCalledWith(USER, "2", expect.anything());
+    // A list to read, not to pick from.
+    expect(replies().at(-1)!.text).toBe("Your covers (UTC):\n• Bag 1 (5f3a): claim by 19 Dec 10:42\n• Bag 2 (5f3a): claim time over");
+    // Where Telegram cannot send a location, the field button arrives as text.
+    await bot.handle(msg({ text: "📍 Share my field" }));
+    expect(phone.answer).toHaveBeenLastCalledWith(USER, "4", expect.anything());
+  });
+
+  it("covers a demo bag in one tap, on the demo farm unless a field is set", async () => {
+    const { bot, phone } = setup([], { code: "12345678", bag: 3, batch: "5f3a5f3a" });
+    await bot.handle(msg({ text: "🎁 Use a demo bag" }));
+    expect(phone.demoFieldIfNone).toHaveBeenCalledWith(USER);
+    expect(phone.answer).toHaveBeenLastCalledWith(USER, "1*12345678", expect.anything());
+  });
+
+  it("says when no demo bag is ready", async () => {
+    const { bot, phone, replies } = setup();
+    await bot.handle(msg({ text: "🎁 Use a demo bag" }));
+    expect(phone.answer).not.toHaveBeenCalled();
+    expect(replies()[0]).toMatchObject({ text: "No demo bag is ready yet. Try again in a minute.", reply_markup: MENU });
   });
 
   it("shows the menu for free text outside a session, and keeps * out of the inputs", async () => {
@@ -119,7 +162,7 @@ describe("telegramBot", () => {
     const failing = telegramBot({
       token: TOKEN,
       salt: SALT,
-      phone: { answer: async () => MAIN, setField: async () => undefined, attachPhoto: () => undefined, showBag: () => null },
+      phone: { answer: async () => MAIN, setField: async () => undefined, attachPhoto: () => undefined, showBag: () => null, demoFieldIfNone: async () => undefined },
       fetch: (async () => Response.json({ ok: false, description: "Unauthorized" }, { status: 401 })) as typeof fetch,
       log,
     });
@@ -129,6 +172,16 @@ describe("telegramBot", () => {
     expect(log).toHaveBeenCalledWith(expect.stringMatching(/rain payout notice not sent \(Telegram sendMessage failed: Unauthorized\)/));
     expect(log.mock.calls.flat().join(" ")).not.toContain(TOKEN);
     void bot;
+  });
+});
+
+describe("forChat", () => {
+  it("turns the keypad's words into button words", () => {
+    expect(forChat("Covered: bag 3. Seeds don't sprout? Choose 3. Tx x")).toBe("Covered: bag 3. Seeds don't sprout? Tap 💸 My seeds failed. Tx x");
+    expect(forChat("Sent, but not confirmed yet. Choose 2 in a few minutes to check.")).toBe("Sent, but not confirmed yet. Tap 📋 My covers in a few minutes to check.");
+    expect(forChat("Working on it. Dial again in a minute and choose 2 for the result.")).toBe("Working on it. In a minute, tap 📋 My covers for the result.");
+    expect(forChat("That is not lat,lon. Dial again and choose 4.")).toBe("That is not lat,lon. Tap 📍 Share my field.");
+    expect(forChat("That is not a bag code: it has 8 digits. Dial *384*7# to try again.")).toBe("That is not a bag code: it has 8 digits. Tap a button below to try again.");
   });
 });
 

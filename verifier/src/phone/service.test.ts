@@ -278,6 +278,17 @@ describe("createPhone", () => {
       expect(reply.length).toBeLessThanOrEqual(SCREEN_MAX);
     });
 
+    it("comes with a demo bag: the demo farm fills in a missing field, never a set one, and opens no wallet", async () => {
+      const { phone, wallets } = await setup();
+      await phone.demoFieldIfNone("u1");
+      expect(wallets.get("u1")?.field).toEqual({ lat: DEMO_FARM.lat, lon: DEMO_FARM.lon });
+      await phone.answer("u1", `4*2*${PIN.lat},${PIN.lon}`, OPTS);
+      await phone.demoFieldIfNone("u1");
+      expect(wallets.get("u1")?.field).toEqual(PIN);
+      await phone.demoFieldIfNone("stranger");
+      expect(wallets.has("stranger")).toBe(false);
+    });
+
     it("covers a real field pin for 14 days", async () => {
       const rainCover = vi.fn(async () => RAIN_TX);
       const { phone, bags } = await setup({ chain: { rainCover } });

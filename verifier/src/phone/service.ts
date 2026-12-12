@@ -126,6 +126,8 @@ export type Phone = {
   /** Keep a photo for the user's next claim. */
   attachPhoto(user: string, photo: Photo): void;
   showBag(): ShownBag | null;
+  /** Give an existing wallet with no field the demo farm (a demo bag's field). Opens no wallet. */
+  demoFieldIfNone(user: string): Promise<void>;
 };
 
 const SETTING_UP = "Your phone wallet is being set up. Try again in a minute.";
@@ -240,5 +242,9 @@ export function createPhone(d: PhoneDeps): Phone {
       photos = new Map([...others, [user, photo]]);
     },
     showBag: () => d.bags.show(),
+    async demoFieldIfNone(user) {
+      const wallet = d.wallets.get(user);
+      if (wallet && !wallet.field) await d.wallets.setField(user, { lat: DEMO_FARM.lat, lon: DEMO_FARM.lon });
+    },
   };
 }

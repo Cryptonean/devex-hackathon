@@ -60,15 +60,15 @@ export const SCREEN_MAX = 182;
 export const DEMO_DATA = "Demo field: stored past season data.";
 const CASH_OUT = "Cash-out to mobile money: simulated in this demo.";
 
-export const MAIN = "CON Seedproof seed cover\n1 Activate cover\n2 My covers\n3 Report failed seeds\n4 Set field location\n5 Help";
-const ASK_CODE = "CON Type the code from inside your seed bag:";
+export const MAIN = "CON Seedproof seed cover\n1 Cover my seed bag\n2 My covers\n3 My seeds failed\n4 Set my field\n5 How it works";
+export const ASK_CODE = "CON Type the code from inside your seed bag:";
 const NOT_A_CODE = `END That is not a bag code: it has 8 digits. Dial ${DIAL} to try again.`;
 const NOT_AN_OPTION = `END Sorry, that is not an option. Dial ${DIAL} to start again.`;
-const NO_COVER = "END No cover yet. Choose 1 to activate the code in your seed bag.";
+const NO_COVER = "END No cover yet. Choose 1 to cover your seed bag.";
 const ASK_FIELD = "CON Field location (goes on chain when you activate):\n1 Demo farm near Mukono\n2 Type lat,lon";
 const ASK_LATLON = "CON Type your field as lat,lon\ne.g. 0.34496,32.71154";
 const NOT_LATLON = "END That is not lat,lon. Dial again and choose 4.";
-const HELP =
+export const HELP =
   "END Seedproof covers your seed bag. 1: type the code in it. 3: seeds did not sprout? Get paid in tUSD. Test money. Also on Telegram: t.me/SeedProof_bot";
 const SORRY = "END Sorry, something went wrong. Try again in a few minutes.";
 const LATE = "END Working on it. Dial again in a minute and choose 2 for the result.";

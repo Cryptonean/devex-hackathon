@@ -2,16 +2,18 @@ import { messageOf } from "../http.js";
 import { RateLimit } from "../ratelimit.js";
 import { usesDemoSpell } from "../weather.js";
 import { JsonFile } from "./jsonfile.js";
-import { fmtTusd, txLink } from "./menu.js";
+import { ASK_CODE, DIAL, fmtTusd, HELP, MAIN, txLink } from "./menu.js";
 import type { Phone } from "./service.js";
 import { userId } from "./wallets.js";
 
 // The Telegram bot (@SeedProof_bot): the same phone menu in a chat. It long
 // polls getUpdates with plain fetch, so it needs no public URL. A chat has no
 // USSD session, so the bot keeps the inputs of the current menu session per
-// user and joins them with "*" the way a gateway would; menu choices are
-// keyboard buttons. A shared location sets the field pin, and a photo is kept
-// for the user's next claim. Users are known by an HMAC of their Telegram id.
+// user and joins them with "*" the way a gateway would. The main menu is
+// buttons in words, not numbers, and the menu's "choose 3" reads "tap" a
+// button. A demo bag button covers a bag in one tap. A shared location sets
+// the field pin, and a photo is kept for the user's next claim. Users are
+// known by an HMAC of their Telegram id.
 
 export const BOT_LINK = "https://t.me/SeedProof_bot";
 const API = "https://api.telegram.org";
@@ -25,12 +27,37 @@ const CALL_TIMEOUT_MS = 15_000;
 const MAX_INPUT = 200;
 
 type Button = { text: string; request_location?: boolean };
-type Keyboard = { keyboard: Button[][]; resize_keyboard: true; one_time_keyboard?: true } | { remove_keyboard: true };
+type Keyboard =
+  | { keyboard: Button[][]; resize_keyboard: true; one_time_keyboard?: true; is_persistent?: true }
+  | { remove_keyboard: true };
+
+/** The main menu's buttons, by the menu choice each one stands for. */
+const COVER = "🌱 Cover my seed bag";
+const COVERS = "📋 My covers";
+const FAILED = "💸 My seeds failed";
+const FIELD = "📍 Share my field";
+const DEMO_BAG = "🎁 Use a demo bag";
+const LABELS: Readonly<Record<string, string>> = { "1": COVER, "2": COVERS, "3": FAILED, "4": FIELD };
+const CHOICES = new Map(Object.entries(LABELS).map(([n, label]) => [label, n]));
+
+const WELCOME = "Seedproof: crop cover inside your seed bag.\nSeeds don't grow? You get paid.\n\nTap 🌱 to cover a bag. No bag? Use a demo bag.\nTest money on Cardano preprod.";
 
 const MENU_KEYBOARD: Keyboard = {
-  keyboard: [[{ text: "Menu" }], [{ text: "Share my field location", request_location: true }]],
+  keyboard: [[{ text: COVER }], [{ text: COVERS }, { text: FAILED }], [{ text: FIELD, request_location: true }]],
   resize_keyboard: true,
+  is_persistent: true,
 };
+
+const tap = (n: string) => LABELS[n] ?? "Menu";
+
+/** The menu's words for a keypad ("Dial again and choose 2"), as words for buttons. */
+export function forChat(text: string): string {
+  return text
+    .replace(/Dial again in a minute and choose (\d)/g, (_, n: string) => `In a minute, tap ${tap(n)}`)
+    .replace(/Dial again and choose (\d)/g, (_, n: string) => `Tap ${tap(n)}`)
+    .replace(`Dial ${DIAL} to`, "Tap a button below to")
+    .replace(/\b([Cc])hoose (\d)\b/g, (_, c: string, n: string) => `${c === "C" ? "Tap" : "tap"} ${tap(n)}`);
+}
 
 export type TelegramMessage = {
   chat: { id: number; type: string };
@@ -53,8 +80,8 @@ export type TelegramDeps = {
 /** One bot: `handle` answers a message, `poll` reads one batch of updates. */
 export function telegramBot(d: TelegramDeps) {
   const bot = `${API}/bot${d.token}`;
-  /** The inputs of each user's open menu session. */
-  const sessions = new Map<string, string[]>();
+  /** Each user's open menu session: its inputs, and the options on screen with their numbers. */
+  const sessions = new Map<string, { steps: string[]; options: Map<string, string> }>();
   /** Each user's messages are answered one after the other, in order. */
   const queues = new Map<string, Promise<void>>();
   const photos = new RateLimit({ max: 10, windowMs: 3_600_000 });
@@ -82,14 +109,27 @@ export function telegramBot(d: TelegramDeps) {
     // Forget the session while the menu works, so a message sent meanwhile starts afresh.
     sessions.delete(user);
     const reply = await d.phone.answer(user, steps.join("*"), { waitMs: WAIT_MS, origin: "telegram", telegramChat: chatId });
-    const body = reply.slice(4);
-    if (!reply.startsWith("CON ")) return void (await send(chatId, body, MENU_KEYBOARD));
-    sessions.set(user, steps);
-    const options = body.split("\n").filter((line) => /^\d+ /.test(line));
-    const keyboard: Keyboard = options.length
-      ? { keyboard: options.map((text) => [{ text }]), resize_keyboard: true, one_time_keyboard: true }
+    // The main menu and its help are the main buttons here.
+    if (reply === MAIN || reply === HELP) return void (await send(chatId, WELCOME, MENU_KEYBOARD));
+    const body = forChat(reply.slice(4));
+    // A list on an END screen is not something to pick: bullets, not numbers.
+    if (!reply.startsWith("CON ")) return void (await send(chatId, body.replace(/^\d+ /gm, "• "), MENU_KEYBOARD));
+    const options = new Map([...body.matchAll(/^(\d+) (.+)$/gm)].map(([, n, label]) => [label, n]));
+    sessions.set(user, { steps, options });
+    const question = body.replace(/^\d+ .*$/gm, "").trim();
+    const buttons = reply === ASK_CODE ? [DEMO_BAG] : [...options.keys()];
+    const keyboard: Keyboard = buttons.length
+      ? { keyboard: buttons.map((text) => [{ text }]), resize_keyboard: true, one_time_keyboard: true }
       : { remove_keyboard: true };
-    await send(chatId, body, keyboard);
+    await send(chatId, question, keyboard);
+  }
+
+  /** Cover a demo bag in one tap: on the demo farm unless the farmer set a field, so its rain cover pays in minutes. */
+  async function demoBag(user: string, chatId: number): Promise<void> {
+    const bag = d.phone.showBag();
+    if (!bag) return void (await send(chatId, "No demo bag is ready yet. Try again in a minute.", MENU_KEYBOARD));
+    await d.phone.demoFieldIfNone(user);
+    await menu(user, chatId, ["1", bag.code]);
   }
 
   async function keepPhoto(user: string, chatId: number, sizes: NonNullable<TelegramMessage["photo"]>): Promise<void> {
@@ -103,7 +143,7 @@ export function telegramBot(d: TelegramDeps) {
     const bytes = new Uint8Array(await res.arrayBuffer());
     if (bytes.length > MAX_PHOTO) throw new Error("Telegram sent a photo over 5 MB");
     d.phone.attachPhoto(user, { bytes, mime: "image/jpeg" });
-    await send(chatId, "Photo saved. It goes with your next report of failed seeds: choose 3.", MENU_KEYBOARD);
+    await send(chatId, `Photo saved. It goes with your next claim: tap ${FAILED}.`, MENU_KEYBOARD);
   }
 
   async function handle(m: TelegramMessage): Promise<void> {
@@ -111,19 +151,24 @@ export function telegramBot(d: TelegramDeps) {
     try {
       const user = userId(d.salt, "tg", String(m.from.id));
       if (m.location) {
-        // The same as typing it under "4 Set field location".
+        // The same as typing it under "4 Set my field".
         const { latitude, longitude } = m.location;
         return await menu(user, m.chat.id, ["4", "2", `${latitude.toFixed(5)},${longitude.toFixed(5)}`]);
       }
       if (m.photo?.length) return await keepPhoto(user, m.chat.id, m.photo);
       const text = (m.text ?? "").trim().slice(0, MAX_INPUT);
-      if (/^(\/start|\/menu|menu)$/i.test(text) || text === "") return await menu(user, m.chat.id, []);
-      // A button's text is its number and a label in words ("2 My covers"): the menu wants the number.
-      const input = (/^(\d+) [A-Za-z]/.exec(text)?.[1] ?? text).replace(/\*/g, " ");
+      if (/^(\/start|\/menu|\/help|menu)$/i.test(text) || text === "") return await menu(user, m.chat.id, []);
+      if (text === DEMO_BAG) return await demoBag(user, m.chat.id);
+      // A main button starts afresh, whatever was on screen ("📍 Share my field" arrives
+      // as text where Telegram cannot send a location, e.g. on a desktop).
+      const choice = CHOICES.get(text);
+      if (choice) return await menu(user, m.chat.id, [choice]);
       const session = sessions.get(user);
+      // An option button's text is its label: the menu wants its number.
+      const input = (session?.options.get(text) ?? text).replace(/\*/g, " ");
       // Free text outside a session is not a menu choice: show the menu.
       if (!session && !/^\d+$/.test(input)) return await menu(user, m.chat.id, []);
-      await menu(user, m.chat.id, [...(session ?? []), input]);
+      await menu(user, m.chat.id, [...(session?.steps ?? []), input]);
     } catch (e) {
       log(`Telegram: ${messageOf(e)}`);
       await send(m.chat.id, "Sorry, something went wrong. Try again in a few minutes.", MENU_KEYBOARD).catch(() => undefined);

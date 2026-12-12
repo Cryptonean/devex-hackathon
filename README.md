@@ -169,12 +169,12 @@ The demo area `s8p3b` (around the demo farm) is real, but a 2-minute demo window
 Many smallholders have a basic phone, not a smartphone with a crypto wallet. Seedproof reaches them through free channels only. All three use the same menu:
 
 1. **An in-app phone simulator** (the **Phone** section). Dial `*384*7#` and use the menu:
-   1. activate cover with the bag code;
+   1. cover my seed bag (type the bag code);
    2. my covers;
-   3. report failed seeds (no photo needed: the Satellite member and the Seed-Lot Index carry the claim);
-   4. set field location;
-   5. help.
-2. **A Telegram bot, [t.me/SeedProof_bot](https://t.me/SeedProof_bot).** It works on any phone, anywhere. The farmer can share a location as the field and send a photo with a claim.
+   3. my seeds failed (no photo needed: the Satellite member and the Seed-Lot Index carry the claim);
+   4. set my field;
+   5. how it works.
+2. **A Telegram bot, [t.me/SeedProof_bot](https://t.me/SeedProof_bot).** It works on any phone, anywhere. The same menu as buttons in words: 🌱 Cover my seed bag, 📋 My covers, 💸 My seeds failed, 📍 Share my field. "🎁 Use a demo bag" covers a bag in one tap, on the demo farm unless a field is set, so its rain cover pays a few minutes later. The farmer can also send a photo with a claim.
 3. **The Africa's Talking USSD callback** (`/api/phone/at`). It is free in their sandbox simulator and needs the hosted verifier's URL.
 
 - **Phone wallets** are custodial demo wallets that the service holds for the farmer, the way mobile money holds funds. Phone numbers are stored only as salted hashes.
