@@ -5,17 +5,17 @@ import { useEffect, useMemo, useState } from "react";
 import type { ScreenProps } from "../App";
 import { CoverCard, type CoverView } from "../components/CoverCard";
 import { MithrilProof } from "../components/MithrilProof";
-import { ActionButton, Step, TxRef, useAction } from "../components/Step";
+import { ActionButton, TxRef, useAction } from "../components/Step";
+import { TagOutline } from "../components/tag/Tag";
 import { getContract, getProvider } from "../lib/chain";
 import { fmtCountdown, fmtTime, fmtUnits } from "../lib/format";
 import { decodeLabel } from "../lib/label";
+import { currentLocation, DEMO_FIELD } from "../lib/location";
 import { CHAIN_LAG_MS, gate, runTx } from "../lib/steps";
 import { useNow } from "../lib/useNow";
 import type { RoleWallet } from "../lib/wallets";
-import { RegistryView } from "../components/cip113/RegistryView";
-import { currentLocation, DEMO_FIELD } from "../lib/location";
 
-type Props = ScreenProps & { initialLabel: string };
+type Props = ScreenProps & { farmer: RoleWallet; initialLabel: string };
 
 const SAMPLE_URLS = ["samples/sample-1.jpg", "samples/sample-2.jpg"].map((p) => `${import.meta.env.BASE_URL}${p}`);
 
@@ -34,10 +34,11 @@ function useSamples(): string[] {
   return found;
 }
 
-function VestingCard({ v, farmer, props, onDone }: { v: Vesting; farmer: RoleWallet; props: Props; onDone: (n: string) => void }) {
+function VestingLine({ v, farmer, props, onDone }: { v: Vesting; farmer: RoleWallet; props: Props; onDone: (n: string) => void }) {
   const now = useNow();
   const collect = useAction();
   const end = v.datum.endTime;
+  const amount = fmtUnits(v.amount);
   const run = () =>
     collect.run(async (stage) => {
       const provider = getProvider();
@@ -54,26 +55,23 @@ function VestingCard({ v, farmer, props, onDone }: { v: Vesting; farmer: RoleWal
           onStage: stage,
         },
       );
-      onDone(`Collected ${fmtUnits(v.amount)} tUSD.`);
+      onDone(`Collected ${amount} tUSD.`);
       return hash;
     });
   return (
-    <article className="vesting">
-      <p className="vesting__amount">
-        <span className="mono">{fmtUnits(v.amount)}</span> tUSD
-      </p>
-      <p className="small">
-        Unlocks bit by bit from {fmtTime(v.datum.startTime)}, all of it at {fmtTime(end)}
+    <li className="try-vest">
+      <p>
+        From an earlier claim: <b className="mono">{amount} tUSD</b> still vesting. It unlocks bit by bit from{" "}
+        {fmtTime(v.datum.startTime)}, all of it at {fmtTime(end)}
         {now < end && <span className="muted"> (in {fmtCountdown(end - now)})</span>}.
       </p>
-      <ActionButton label="Collect" action={collect} onRun={run} now={now} gate={gate(now, end + CHAIN_LAG_MS)} />
-    </article>
+      <ActionButton kind="quiet" small label={`Collect ${amount} tUSD`} action={collect} onRun={run} now={now} gate={gate(now, end + CHAIN_LAG_MS)} />
+    </li>
   );
 }
 
 export function Farmer(props: Props) {
-  const { wallets, addActivity, changed, initialLabel } = props;
-  const farmer = wallets.farmer;
+  const { farmer, addActivity, changed, initialLabel } = props;
   const [useMyField, setUseMyField] = useState(false);
   const [text, setText] = useState(initialLabel);
   const activate = useAction();
@@ -94,11 +92,14 @@ export function Farmer(props: Props) {
     }
   }, [text]);
 
+  // A new wallet starts from nothing; a refresh keeps the tags hanging while it reads, so only new ones hang in.
   useEffect(() => {
-    if (!farmer) return;
-    let live = true;
     setCovers(undefined);
     setVestings(undefined);
+  }, [farmer]);
+
+  useEffect(() => {
+    let live = true;
     (async () => {
       const contract = await getContract(farmer.wallet);
       const found = await contract.coversOf(farmer.keyHash);
@@ -107,7 +108,13 @@ export function Farmer(props: Props) {
           const base = { batchName: datum.batch, index: datum.index, coverName, activatedAt: datum.activatedAt, claimUntil: datum.claimUntil };
           try {
             const { datum: b } = await contract.findBatch(datum.batch);
-            return { ...base, opensAt: datum.activatedAt + b.claimFromMs, payout: b.payoutPerBag, upfront: b.upfrontPerBag };
+            return {
+              ...base,
+              opensAt: datum.activatedAt + b.claimFromMs,
+              payout: b.payoutPerBag,
+              upfront: b.upfrontPerBag,
+              bags: b.bagCount,
+            };
           } catch {
             return base;
           }
@@ -124,17 +131,6 @@ export function Farmer(props: Props) {
     };
   }, [farmer, tick]);
 
-  if (!farmer) {
-    return (
-      <div className="empty">
-        <h1>Farmer</h1>
-        <p>
-          First <a href="#start">start the demo or connect a wallet</a> for the farmer.
-        </p>
-      </div>
-    );
-  }
-
   const refresh = (text?: string, payoutTx?: string) => {
     setNotice(text ? { text, payoutTx } : undefined);
     setTick((t) => t + 1);
@@ -144,7 +140,7 @@ export function Farmer(props: Props) {
 
   const runActivate = () =>
     activate.run(async (stage) => {
-      if (typeof decoded !== "object") throw new Error(decoded ?? "Paste the label from the bag first");
+      if (typeof decoded !== "object") throw new Error(decoded ?? "Type the label from the bag first");
       const label = decoded;
       const contract = await getContract(farmer.wallet);
       // The field pin goes on chain with the activation, before any claim exists.
@@ -162,105 +158,132 @@ export function Farmer(props: Props) {
       });
       refresh();
       return hash;
-    }, "Covered. The cover is in your wallet below.");
+    }, "Covered. The cover is in your wallet.");
 
   const list = typeof covers === "object" ? covers : [];
   return (
-    <div className="screen">
-      <h1>Farmer</h1>
-      <p className="lede">Type the code from inside the bag to be covered. If the seed does not sprout, claim with a photo.</p>
-      {notice && (
-        <p className="notice" role="status">
-          {notice.text}
-          {notice.payoutTx && (
-            <>
-              {" "}
-              Payout <TxRef hash={notice.payoutTx} />
-            </>
-          )}
-        </p>
-      )}
-      {notice?.payoutTx && <MithrilProof key={notice.payoutTx} txHash={notice.payoutTx} />}
+    <>
+      <div className="try-split">
+        <section className="try-side" aria-labelledby="farmer-title">
+          <h1 id="farmer-title">Type the code from inside the bag.</h1>
+          <p className="lede">A code works once. A second use is refused, which is how a fake bag shows up.</p>
 
-      <Step n={1} title="Activate cover with the bag's label" done={activate.state.status === "done"}>
-        <label className="field field--wide">
-          <span className="field__label">Bag label</span>
-          <textarea
-            className="mono"
-            rows={3}
-            placeholder="SP1-…"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            spellCheck={false}
-            aria-describedby="label-check"
-          />
-        </label>
-        <p id="label-check" className="small" aria-live="polite">
-          {typeof decoded === "object" && (
-            <span className="ok">
-              Bag {decoded.index + 1} of batch <span className="mono">{decoded.batchName.slice(0, 12)}…</span>
+          <label className="field try-code">
+            <span className="field__label">Bag label</span>
+            <textarea
+              className="mono"
+              rows={3}
+              placeholder="SP1-…"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              spellCheck={false}
+              aria-describedby="label-check"
+            />
+          </label>
+          <p id="label-check" className="small try-code__check" aria-live="polite">
+            {typeof decoded === "object" && (
+              <span className="ok">
+                Bag {decoded.index + 1} of batch <span className="mono">{decoded.batchName.slice(0, 12)}…</span>
+              </span>
+            )}
+            {typeof decoded === "string" && <span className="try-bad">{decoded}</span>}
+            {decoded === undefined && (
+              <span className="muted">Paste the whole label. On the seed company side, Give to a farmer fills it in here.</span>
+            )}
+          </p>
+          <label className="check try-pin">
+            <input type="checkbox" checked={useMyField} onChange={(e) => setUseMyField(e.target.checked)} />
+            <span>
+              Pin my field here. Otherwise the demo farm near Mukono, Uganda. The pin is public: the verifiers check it with satellite
+              and rain data.
             </span>
-          )}
-          {typeof decoded === "string" && <span className="status--error">{decoded}</span>}
-          {decoded === undefined && <span className="muted">Paste the whole label. The seed company tab has a "Give to the farmer" link.</span>}
-        </p>
-        <label className="check">
-          <input type="checkbox" checked={useMyField} onChange={(e) => setUseMyField(e.target.checked)} />
-          Pin my current location as the field (otherwise the demo farm near Mukono, Uganda). The pin is public and is what the
-          verifier checks with satellite and rain data.
-        </label>
-        <ActionButton
-          label="Activate cover"
-          action={activate}
-          onRun={runActivate}
-          blocked={typeof decoded === "object" ? undefined : "Paste a label first"}
-        />
-      </Step>
+          </label>
+          <ActionButton
+            label="Activate cover"
+            action={activate}
+            onRun={runActivate}
+            blocked={typeof decoded === "object" ? undefined : "Type a label first"}
+          />
+        </section>
 
-      <Step n={2} title="Your covers: claim, get paid, or expire" done={false}>
-        <p className="small">
-          <button type="button" className="link" onClick={reload}>
-            Refresh from the chain
-          </button>
-        </p>
-        {covers === undefined && <p className="muted">Reading your covers from the chain…</p>}
-        {typeof covers === "string" && (
-          <div className="status status--error" role="alert">
-            <p>{covers}</p>
-            <button type="button" className="btn btn--quiet" onClick={reload}>
-              Retry
+        <section className="try-main" aria-labelledby="covers-title">
+          <div className="try-main__head">
+            <h2 id="covers-title" className="try-main__title">
+              Your covers
+            </h2>
+            <button type="button" className="link small" onClick={reload}>
+              Refresh from the chain
             </button>
           </div>
-        )}
-        {typeof covers === "object" && list.length === 0 && <p className="muted">No active cover yet.</p>}
-        <div className="covers">
-          {list.map((c) => (
-            <CoverCard key={c.coverName} cover={c} farmer={farmer} samples={samples} onChanged={refresh} {...props} />
-          ))}
-        </div>
-        {list.length > 0 && <RegistryView />}
-      </Step>
+          {notice && (
+            <div className="try-paid" role="status">
+              <p>
+                {notice.text}
+                {notice.payoutTx && (
+                  <>
+                    {" "}
+                    Payout <TxRef hash={notice.payoutTx} />
+                  </>
+                )}
+              </p>
+              {notice.payoutTx && <MithrilProof key={notice.payoutTx} txHash={notice.payoutTx} />}
+            </div>
+          )}
+          {covers === undefined && <p className="muted">Reading your covers from the chain…</p>}
+          {typeof covers === "string" && (
+            <div className="status status--error" role="alert">
+              <p>{covers}</p>
+              <button type="button" className="btn btn--quiet btn--sm" onClick={reload}>
+                Retry
+              </button>
+            </div>
+          )}
+          {typeof covers === "object" && list.length === 0 && (
+            <div className="try-none">
+              <TagOutline title="No cover yet" sub="Activate one with a bag's code" size="sm" />
+            </div>
+          )}
+          {list.length > 0 && (
+            <ul className="try-covers">
+              {list.map((c, i) => (
+                <CoverCard
+                  key={c.coverName}
+                  cover={c}
+                  farmer={farmer}
+                  samples={samples}
+                  late={i % 2 === 1}
+                  onChanged={refresh}
+                  session={props.session}
+                  update={props.update}
+                  addActivity={addActivity}
+                />
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
 
-      <Step n={3} title="Collect the vested part" done={false}>
-        {vestings === undefined && <p className="muted">Reading your vesting payouts…</p>}
+      <section className="try-rail" aria-label="Vesting payouts">
+        {vestings === undefined && <p className="muted small">Reading your vesting payouts…</p>}
         {typeof vestings === "string" && (
           <div className="status status--error" role="alert">
             <p>{vestings}</p>
-            <button type="button" className="btn btn--quiet" onClick={reload}>
+            <button type="button" className="btn btn--quiet btn--sm" onClick={reload}>
               Retry
             </button>
           </div>
         )}
         {typeof vestings === "object" && vestings.length === 0 && (
-          <p className="muted">Nothing vesting. After a paid claim, the later part shows here.</p>
+          <p className="muted small">Nothing vesting. After a paid claim, the part that vests shows here.</p>
         )}
-        <div className="vestings">
-          {typeof vestings === "object" &&
-            vestings.map((v) => (
-              <VestingCard key={`${v.utxo.input.txHash}#${v.utxo.input.outputIndex}`} v={v} farmer={farmer} props={props} onDone={refresh} />
+        {typeof vestings === "object" && vestings.length > 0 && (
+          <ul className="try-vests">
+            {vestings.map((v) => (
+              <VestingLine key={`${v.utxo.input.txHash}#${v.utxo.input.outputIndex}`} v={v} farmer={farmer} props={props} onDone={refresh} />
             ))}
-        </div>
-      </Step>
-    </div>
+          </ul>
+        )}
+      </section>
+    </>
   );
 }
