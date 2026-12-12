@@ -1,6 +1,6 @@
-# The site is built locally and uploaded with
-#   npx netlify deploy --prod --dir frontend/dist
-# so Netlify runs no build (it would need Aiken for the blueprint).
+# The site is built locally, pointed at the hosted verifier, and committed in
+# frontend/dist; Netlify publishes it from git with no build (a build would
+# need Aiken for the blueprint). See deploy/README.md.
 [build]
   publish = "frontend/dist"
   command = ""

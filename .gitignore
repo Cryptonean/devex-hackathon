@@ -41,4 +41,6 @@ verifier/.env.local
 verifier/data/
 verifier/dist/
 frontend/.env.local
-frontend/dist/
+# The built app is committed: Netlify publishes it from git as it is (see netlify.toml).
+!frontend/dist/
+.netlify/

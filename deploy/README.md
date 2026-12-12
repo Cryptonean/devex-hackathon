@@ -49,11 +49,12 @@ On your own machine, from the repo root, build the app pointed at the VPS:
 
 ```bash
 VITE_CHAIN_URL=https://<host>/api/chain VITE_VERIFIER_URL=https://<host> just -f frontend/Justfile build
-npx netlify deploy --prod --dir frontend/dist
+git add -A frontend/dist && git commit -m "build: app for <host>" && git push
 ```
 
-The first time, Netlify asks you to log in and to create or pick a site.
-`netlify.toml` adds the page-refresh redirect and the security headers.
+The Netlify project is linked to this repo with no build command and
+`frontend/dist` as the publish directory, so each push publishes the committed
+build. `netlify.toml` adds the page-refresh redirect and the security headers.
 
 ## 3. Updating
 
