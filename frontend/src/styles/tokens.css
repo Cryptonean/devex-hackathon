@@ -29,6 +29,8 @@
 
   --font: "Archivo Variable", "Archivo", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  /* The Home headline only. */
+  --font-display: "Instrument Serif", Georgia, serif;
 
   --text-sm: 0.875rem;
   --text-base: 1.0625rem;
